@@ -11,6 +11,8 @@ const expenseRouter = require("./routes/expense.route.js");
 const incomeRouter = require("./routes/income.route.js");
 const activityRouter = require("./routes/activity.route.js");
 const adminRouter = require("./routes/admin.route.js");
+const accountRouter = require("./routes/account.route.js");
+const { cleanupOldActivities } = require("./services/activity.service");
 const { startPolling } = require("./utils/polling");
 
 const app = express();
@@ -30,6 +32,7 @@ app.use(apiLimiter);
 app.use(express.json({ limit: "50kb" }));
 app.use(cookieParser());
 
+app.use("/", accountRouter);
 app.use("/", expenseRouter);
 app.use("/", incomeRouter);
 app.use("/", activityRouter);
@@ -41,6 +44,13 @@ app.use(errorHandler);
 const start = async () => {
   validateEnv();
   await connectDB();
+  const retentionDays = Number.parseInt(process.env.ACTIVITY_RETENTION_DAYS, 10);
+  if (retentionDays > 0) {
+    const cleanup = () =>
+      cleanupOldActivities(retentionDays).catch((error) => console.error("Cleanup failed:", error.message));
+    cleanup();
+    setInterval(cleanup, 24 * 60 * 60 * 1000).unref();
+  }
   const port = process.env.PORT || 3000;
   const server = app.listen(port, "0.0.0.0", () => {
     console.log(`Server running on port ${port}`);
