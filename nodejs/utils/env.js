@@ -2,6 +2,11 @@ const required = ["URL", "JWT_SECRET", "JWT_REFRESH_SECRET", "TOKEN", "TELEGRAM_
 
 const validateEnv = () => {
   const missing = required.filter((key) => !process.env[key]);
+  if (process.env.NODE_ENV === "production") {
+    missing.push(
+      ...["ALLOWED_ORIGINS", "N8N_SINGLE_WEBHOOK_URL", "N8N_BATCH_WEBHOOK_URL"].filter((key) => !process.env[key])
+    );
+  }
   if (missing.length > 0) {
     throw new Error(`Missing environment variables: ${missing.join(", ")}`);
   }

@@ -26,7 +26,7 @@ const handleSingleExpense = async (telegramId, inputText, res) => {
     waitingMessage = await sendWaitingMessage(telegramId);
 
     const webhookUrl =
-      "https://n8n-ku.motherbloodss.site/webhook/29f54df7-988e-4e2b-bb13-03835331f9e8";
+      process.env.N8N_SINGLE_WEBHOOK_URL;
 
     const n8nResponse = await axios.post(webhookUrl, {
       inputText,
@@ -117,7 +117,7 @@ const handleSingleExpense = async (telegramId, inputText, res) => {
 
     res.status(200).send("OK");
   } catch (error) {
-    console.error("Error classifying expense:", error);
+    console.error("Error classifying expense:", error.message);
 
     if (waitingMessage) {
       const edited = await editMessage(

@@ -1,11 +1,12 @@
-const defaultOrigins = [
-  "http://localhost:5173",
-  "http://localhost:4173",
-  "https://smart_expense_tracker.motherbloodss.site",
-];
+const localOrigins = ["http://localhost:5173", "http://localhost:4173"];
 
 const getAllowedOrigins = () =>
-  (process.env.ALLOWED_ORIGINS ? process.env.ALLOWED_ORIGINS.split(",") : defaultOrigins)
+  (process.env.ALLOWED_ORIGINS
+    ? process.env.ALLOWED_ORIGINS.split(",")
+    : process.env.NODE_ENV === "production"
+      ? []
+      : localOrigins
+  )
     .map((origin) => origin.trim().replace(/\/$/, ""))
     .filter(Boolean);
 

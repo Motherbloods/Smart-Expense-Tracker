@@ -42,7 +42,7 @@ const handleBatchExpenses = async (telegramId, inputText, res) => {
     waitingMessage = await sendWaitingMessage(telegramId);
 
     const webhookUrl =
-      "https://n8n-ku.motherbloodss.site/webhook/8a9edca1-db89-4274-848d-a1174e8ede84";
+      process.env.N8N_BATCH_WEBHOOK_URL;
 
     const n8nResponse = await axios.post(webhookUrl, {
       inputText: inputText,
@@ -187,7 +187,7 @@ const handleBatchExpenses = async (telegramId, inputText, res) => {
 
     res.status(200).send("OK");
   } catch (error) {
-    console.error("Error classifying batch expenses:", error);
+    console.error("Error classifying batch expenses:", error.message);
     console.error("Error stack:", error.stack);
 
     if (waitingMessage) {
