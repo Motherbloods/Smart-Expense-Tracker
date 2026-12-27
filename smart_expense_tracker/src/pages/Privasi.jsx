@@ -1,3 +1,4 @@
+import AccountControls from "../components/AccountControls";
 import usePageMeta from "../hooks/usePageMeta";
 import { PublicShell } from "../components/PublicLayout";
 
@@ -30,6 +31,7 @@ const sections = [
     items: [
       "Telegram: pesan yang Anda kirim ke bot melewati server Telegram.",
       "Pusher: mengirim notifikasi pembaruan langsung ke dashboard Anda melalui channel privat yang hanya bisa diakses setelah Anda masuk.",
+      "Google Sheets: koreksi kategori (teks pengeluaran, prediksi, dan kategori yang benar) dapat disimpan ke spreadsheet pengembang.",
       "Google Fonts: huruf halaman dimuat dari server Google, sehingga alamat IP Anda diterima Google.",
     ],
   },
@@ -47,8 +49,8 @@ const sections = [
     title: "Kendali Anda",
     items: [
       "Pengeluaran dan pemasukan dapat dihapus dari dashboard.",
-      "Belum ada fitur hapus akun otomatis. Permintaan penghapusan akun dapat disampaikan kepada pengembang melalui bot Telegram.",
-      "Belum ada kebijakan penghapusan otomatis untuk data lama.",
+      "Saat masuk, Anda dapat mengunduh seluruh data atau menghapus akun dari bagian Kelola data di halaman ini. Penghapusan akun tidak menghapus koreksi kategori yang sudah tersimpan di Google Sheets.",
+      "Pengembang dapat mengaktifkan penghapusan otomatis untuk log aktivitas lama. Pengeluaran dan pemasukan disimpan sampai Anda menghapusnya.",
     ],
   },
 ];
@@ -80,6 +82,7 @@ export default function Privasi() {
             </ul>
           </section>
         ))}
+        <AccountControls />
       </article>
     </PublicShell>
   );
