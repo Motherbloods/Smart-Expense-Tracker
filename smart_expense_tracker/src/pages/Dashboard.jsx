@@ -7,9 +7,9 @@ import {
   Suspense,
   useMemo,
   useTransition,
+  useRef,
 } from "react";
 import { useNavigate } from "react-router-dom";
-import Card from "../components/card/Card";
 import Sidebar from "../components/sidebar/Sidebar";
 import {
   createExpense,
@@ -27,7 +27,7 @@ import { getUserData } from "../api/loginService";
 import { toast } from "react-toastify";
 import { apiCache } from "../utils/apiCache";
 import useNavigation from "../hooks/useNavigation";
-import StatCard from "../components/card/Card";
+import MonthSummary from "../components/summary/MonthSummary";
 
 const CategoryBreakdown = lazy(
   () => import("../components/categoryBreakdown/CategoryBreakdown"),
@@ -74,13 +74,6 @@ const ChartSkeleton = () => (
   </div>
 );
 
-const CardSkeleton = () => (
-  <div className="dash-stat-card animate-pulse">
-    <div className="h-3 bg-slate-200 rounded w-1/2 mb-4"></div>
-    <div className="h-8 bg-slate-200 rounded-lg w-3/4"></div>
-  </div>
-);
-
 const EmptyState = ({ icon, title, subtitle }) => (
   <div className="flex flex-col items-center justify-center py-12 text-center">
     <div className="w-12 h-12 mb-3 rounded-xl bg-[var(--brand-tint)] flex items-center justify-center">
@@ -90,6 +83,13 @@ const EmptyState = ({ icon, title, subtitle }) => (
     <p className="text-sm text-[var(--text-3)] max-w-xs">{subtitle}</p>
   </div>
 );
+
+const sortByDate = (items) =>
+  [...items].sort(
+    (a, b) =>
+      new Date(b.date) - new Date(a.date) ||
+      String(b._id).localeCompare(String(a._id)),
+  );
 
 function Dashboard() {
   const navigate = useNavigate();
@@ -105,7 +105,6 @@ function Dashboard() {
   const [isLoading, setIsLoading] = useState(false);
   const [isExpense, setIsExpense] = useState(true);
   const [lastRefreshTime, setLastRefreshTime] = useState(Date.now());
-  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isDataReady, setIsDataReady] = useState(false);
 
   const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth());
@@ -140,118 +139,6 @@ function Dashboard() {
     () => filteredIncomes.reduce((sum, i) => sum + Number(i.amount), 0),
     [filteredIncomes],
   );
-
-  const netIncome = totalIncomes - totalExpenses;
-  const budgetPercentage = (totalExpenses / monthlyBudget) * 100;
-
-  let warningLevel = "safe";
-  if (budgetPercentage >= 100) warningLevel = "exceeded";
-  else if (budgetPercentage >= 90) warningLevel = "critical";
-  else if (budgetPercentage >= 70) warningLevel = "warning";
-
-  const warningConfig = {
-    exceeded: {
-      bar: "bg-red-500",
-      badge: "bg-red-50 text-red-600 border border-red-200",
-      sisa: "bg-red-50 text-red-500",
-    },
-    critical: {
-      bar: "bg-orange-500",
-      badge: "bg-orange-50 text-orange-600 border border-orange-200",
-      sisa: "bg-orange-50 text-orange-500",
-    },
-    warning: {
-      bar: "bg-amber-400",
-      badge: "bg-amber-50 text-amber-600 border border-amber-200",
-      sisa: "bg-amber-50 text-amber-500",
-    },
-    safe: {
-      bar: "bg-teal-600",
-      badge: "bg-teal-50 text-teal-600 border border-teal-200",
-      sisa: "bg-teal-50 text-teal-600",
-    },
-  };
-
-  const stats = [
-    {
-      label: "Saldo Bersih",
-      value: `Rp ${netIncome.toLocaleString("id-ID")}`,
-      accent: netIncome >= 0 ? "#0f766e" : "#dc2626",
-      negative: netIncome < 0,
-      icon: (
-        <svg
-          width="16"
-          height="16"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
-        </svg>
-      ),
-    },
-    {
-      label: "Total Pemasukan",
-      value: `Rp ${totalIncomes.toLocaleString("id-ID")}`,
-      accent: "#047857",
-      icon: (
-        <svg
-          width="16"
-          height="16"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <path d="M12 19V5m-7 7 7-7 7 7" />
-        </svg>
-      ),
-    },
-    {
-      label: "Total Pengeluaran",
-      value: `Rp ${totalExpenses.toLocaleString("id-ID")}`,
-      accent: "#dc2626",
-      icon: (
-        <svg
-          width="16"
-          height="16"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <path d="M12 5v14m7-7-7 7-7-7" />
-        </svg>
-      ),
-    },
-    {
-      label: "Budget Bulanan",
-      value: `Rp ${monthlyBudget.toLocaleString("id-ID")}`,
-      accent: "#475569",
-      icon: (
-        <svg
-          width="16"
-          height="16"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <rect x="2" y="5" width="20" height="14" rx="2" />
-          <path d="M2 10h20" />
-        </svg>
-      ),
-    },
-  ];
 
   const monthNames = [
     "Januari",
@@ -331,6 +218,15 @@ function Dashboard() {
     });
   };
 
+  const [listVersion, setListVersion] = useState(0);
+
+  const revealItem = (item) => {
+    const itemDate = new Date(item.date);
+    setSelectedMonth(itemDate.getMonth());
+    setSelectedYear(itemDate.getFullYear());
+    setListVersion((version) => version + 1);
+  };
+
   const getErrorMessage = (error, fallback) =>
     error.response?.data?.message || fallback;
 
@@ -350,7 +246,10 @@ function Dashboard() {
       const response = await createExpense(newExpense);
       const created = response.data?.data;
       if (!created) throw new Error("No data returned from server");
-      setExpenses((prev) => [created, ...prev.filter((item) => item._id !== created._id)]);
+      setExpenses((prev) =>
+        sortByDate([created, ...prev.filter((item) => item._id !== created._id)]),
+      );
+      revealItem(created);
       await refreshIncomes();
     } catch (error) {
       toast.error(getErrorMessage(error, "Gagal menambahkan pengeluaran"));
@@ -368,8 +267,9 @@ function Dashboard() {
       const updated = response.data?.data;
       if (!updated) throw new Error("No data returned from server");
       setExpenses((prev) =>
-        prev.map((expense) => (expense._id === id ? updated : expense)),
+        sortByDate(prev.map((expense) => (expense._id === id ? updated : expense))),
       );
+      revealItem(updated);
       await refreshIncomes();
     } catch (error) {
       toast.error(getErrorMessage(error, "Gagal memperbarui pengeluaran"));
@@ -395,7 +295,15 @@ function Dashboard() {
     }
   };
 
-  const handleEditExpense = (expense) => setExpenseEdit(expense);
+  const formRef = useRef(null);
+
+  const showForm = () =>
+    formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+
+  const handleEditExpense = (expense) => {
+    setExpenseEdit(expense);
+    showForm();
+  };
 
   const onAddIncome = async (newIncome) => {
     try {
@@ -403,7 +311,10 @@ function Dashboard() {
       const response = await createIncome(newIncome, telegramId);
       const created = response?.data;
       if (!created) throw new Error("No data returned from server");
-      setIncomes((prev) => [created, ...prev.filter((item) => item._id !== created._id)]);
+      setIncomes((prev) =>
+        sortByDate([created, ...prev.filter((item) => item._id !== created._id)]),
+      );
+      revealItem(created);
     } catch (error) {
       toast.error(getErrorMessage(error, "Gagal menambahkan pemasukan"));
       throw error;
@@ -420,8 +331,9 @@ function Dashboard() {
       const updated = response?.data?.data;
       if (!updated) throw new Error("No data returned from server");
       setIncomes((prev) =>
-        prev.map((income) => (income._id === id ? updated : income)),
+        sortByDate(prev.map((income) => (income._id === id ? updated : income))),
       );
+      revealItem(updated);
       toast.success("Pemasukan berhasil diperbarui");
     } catch (error) {
       toast.error(getErrorMessage(error, "Gagal memperbarui pemasukan"));
@@ -446,7 +358,10 @@ function Dashboard() {
     }
   };
 
-  const handleEditIncome = (income) => setIncomeEdit(income);
+  const handleEditIncome = (income) => {
+    setIncomeEdit(income);
+    showForm();
+  };
 
   const handleToggleToExpense = () => {
     startTransition(() => {
@@ -579,7 +494,6 @@ function Dashboard() {
         <Sidebar
           currentPage={currentPage}
           onPageChange={handlePageChange}
-          onCollapseChange={setIsSidebarCollapsed}
         />
 
         <main className="app-main">
@@ -592,28 +506,6 @@ function Dashboard() {
                   {selectedYear}
                 </p>
               </div>
-              <button
-                onClick={() => {
-                  setOriginalMonthlyBudget(monthlyBudget);
-                  setShowBudgetModal(true);
-                }}
-                className="dash-btn-primary"
-              >
-                <svg
-                  width="14"
-                  height="14"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <circle cx="12" cy="12" r="10" />
-                  <path d="M12 8v4l3 3" />
-                </svg>
-                Set Budget
-              </button>
             </div>
 
             <div className="page-toolbar">
@@ -636,30 +528,6 @@ function Dashboard() {
                     <path d="M15 18l-6-6 6-6" />
                   </svg>
                 </button>
-                <div className="period-label">
-                  {monthNames[selectedMonth]} {selectedYear}
-                </div>
-                <button
-                  aria-label="goToNextMonth"
-                  onClick={goToNextMonth}
-                  className="dash-btn-ghost"
-                >
-                  <svg
-                    width="16"
-                    height="16"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.5"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <path d="M9 18l6-6-6-6" />
-                  </svg>
-                </button>
-              </div>
-
-              <div className="period-filters">
                 <select
                   aria-label="Pilih Bulan"
                   value={selectedMonth}
@@ -684,6 +552,27 @@ function Dashboard() {
                     </option>
                   ))}
                 </select>
+                <button
+                  aria-label="goToNextMonth"
+                  onClick={goToNextMonth}
+                  className="dash-btn-ghost"
+                >
+                  <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d="M9 18l6-6-6-6" />
+                  </svg>
+                </button>
+              </div>
+
+              <div className="period-filters">
                 <button onClick={goToCurrentMonth} className="dash-btn-secondary">
                   Bulan Ini
                 </button>
@@ -691,157 +580,17 @@ function Dashboard() {
             </div>
 
             {!isDataReady ? (
-              <div className="stat-grid">
-                {[1, 2, 3, 4].map((i) => (
-                  <CardSkeleton key={i} />
-                ))}
-              </div>
+              <div className="summary h-40 animate-pulse" />
             ) : (
-              <div className="stat-grid">
-                {stats.map((item) => (
-                  <StatCard key={item.label} {...item} />
-                ))}
-              </div>
-            )}
-
-            {monthlyBudget > 0 && (
-              <div className="dash-card" style={{ marginBottom: "1.5rem" }}>
-                <div
-                  style={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                    flexWrap: "wrap",
-                    gap: ".75rem",
-                    marginBottom: "1rem",
-                  }}
-                >
-                  <div
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: ".5rem",
-                    }}
-                  >
-                    <div
-                      style={{
-                        width: 8,
-                        height: 8,
-                        borderRadius: "50%",
-                        background: "var(--brand)",
-                      }}
-                    />
-                    <span
-                      style={{
-                        fontWeight: 700,
-                        color: "var(--text-1)",
-                        fontSize: ".95rem",
-                      }}
-                    >
-                      Progress Budget Bulanan
-                    </span>
-                  </div>
-                  <div
-                    style={{
-                      display: "flex",
-                      gap: ".5rem",
-                      alignItems: "center",
-                    }}
-                  >
-                    <span
-                      className={`text-sm font-semibold px-3 py-1 rounded-full ${warningConfig[warningLevel].badge}`}
-                      style={{ fontSize: ".78rem" }}
-                    >
-                      {Math.round(budgetPercentage)}% terpakai
-                    </span>
-                    <span
-                      className={`text-sm px-3 py-1 rounded-full ${warningConfig[warningLevel].sisa}`}
-                      style={{ fontSize: ".78rem", fontWeight: 500 }}
-                    >
-                      Sisa: Rp{" "}
-                      {(monthlyBudget - totalExpenses).toLocaleString("id-ID")}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="progress-track">
-                  <div
-                    className={`progress-fill ${warningConfig[warningLevel].bar}`}
-                    style={{ width: `${Math.min(budgetPercentage, 100)}%` }}
-                  />
-                </div>
-
-                <div
-                  style={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    marginTop: ".5rem",
-                  }}
-                >
-                  <span
-                    style={{
-                      fontSize: ".72rem",
-                      color: "var(--text-3)",
-                      fontWeight: 500,
-                    }}
-                    className="mono"
-                  >
-                    Rp 0
-                  </span>
-                  <span
-                    style={{
-                      fontSize: ".72rem",
-                      color: "var(--text-3)",
-                      fontWeight: 500,
-                    }}
-                    className="mono"
-                  >
-                    Rp {monthlyBudget.toLocaleString("id-ID")}
-                  </span>
-                </div>
-
-                {budgetPercentage > 100 && (
-                  <div
-                    style={{
-                      marginTop: ".875rem",
-                      display: "flex",
-                      justifyContent: "center",
-                    }}
-                  >
-                    <span
-                      style={{
-                        display: "inline-flex",
-                        alignItems: "center",
-                        gap: ".4rem",
-                        fontSize: ".8rem",
-                        fontWeight: 600,
-                        background: "#fef2f2",
-                        color: "#dc2626",
-                        padding: ".4rem .875rem",
-                        borderRadius: 99,
-                        border: "1px solid #fecaca",
-                      }}
-                    >
-                      <svg
-                        width="14"
-                        height="14"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      >
-                        <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
-                        <line x1="12" y1="9" x2="12" y2="13" />
-                        <line x1="12" y1="17" x2="12.01" y2="17" />
-                      </svg>
-                      Melebihi budget sebesar Rp{" "}
-                      {(totalExpenses - monthlyBudget).toLocaleString("id-ID")}
-                    </span>
-                  </div>
-                )}
-              </div>
+              <MonthSummary
+                income={totalIncomes}
+                expense={totalExpenses}
+                budget={monthlyBudget}
+                onEditBudget={() => {
+                  setOriginalMonthlyBudget(monthlyBudget);
+                  setShowBudgetModal(true);
+                }}
+              />
             )}
 
             <div style={{ display: "flex", marginBottom: "1.5rem" }}>
@@ -885,10 +634,9 @@ function Dashboard() {
               </div>
             </div>
 
-            <div
-              className={`work-grid${isSidebarCollapsed ? " work-grid--collapsed" : ""}`}
-            >
-              <div className="work-col">
+            <div className="dash-fluid">
+              <div className="dash-work">
+              <div ref={formRef} className="work-col">
                 <Suspense fallback={<FormSkeleton />}>
                   {isExpense ? (
                     <ExpenseForm
@@ -911,16 +659,20 @@ function Dashboard() {
                     />
                   )}
                 </Suspense>
+              </div>
 
+              <div className="work-col">
                 <Suspense fallback={<ListSkeleton />}>
                   {isExpense ? (
                     <ExpenseList
+                      key={`${selectedYear}-${selectedMonth}-${listVersion}`}
                       expenses={filteredExpenses}
                       onDeleteExpense={onDeleteExpense}
                       handleEditExpense={handleEditExpense}
                     />
                   ) : (
                     <IncomeList
+                      key={`${selectedYear}-${selectedMonth}-${listVersion}`}
                       incomes={filteredIncomes}
                       onDeleteIncome={onDeleteIncome}
                       handleEditIncome={handleEditIncome}
@@ -929,7 +681,9 @@ function Dashboard() {
                 </Suspense>
               </div>
 
-              <div className="work-col">
+              </div>
+
+              <div className="dash-insights">
                 <Suspense fallback={<ChartSkeleton />}>
                   <div className="dash-card">
                     <div className="section-label">Grafik Transaksi</div>
