@@ -17,14 +17,8 @@ app.use((req, res, next) => {
   const origin = req.headers.origin;
 
   const allowedOrigins = process.env.ALLOWED_ORIGINS
-    ? process.env.ALLOWED_ORIGINS.split(",").map((o) =>
-        o.trim().replace(/\/$/, ""),
-      )
-    : [
-        "http://localhost:5173",
-        "http://localhost:4173",
-        "https://smart_expense_tracker.motherbloodss.site",
-      ];
+    ?.split(",")
+    .map((o) => o.trim().replace(/\/$/, ""));
 
   const normalizedOrigin = origin ? origin.replace(/\/$/, "") : "";
 
