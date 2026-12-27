@@ -143,7 +143,7 @@ const handleIncomeCommand = async (telegramId, inputText, res) => {
 
     res.status(200).send("OK");
   } catch (error) {
-    console.error("Critical error in handleIncomeCommand:", error);
+    console.error("Critical error in handleIncomeCommand:", error.message);
 
     try {
       await sendMessage(

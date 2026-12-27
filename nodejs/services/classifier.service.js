@@ -6,7 +6,7 @@ const predictCategory = async (activity) => {
     const response = await axios.post(`${FLASK_API_URL}/predict`, { activity });
     return response.data;
   } catch (error) {
-    console.error("Error predicting category:", error);
+    console.error("Error predicting category:", error.message);
     return null;
   }
 };
@@ -18,7 +18,7 @@ const predictBatchCategories = async (activities) => {
     });
     return response.data;
   } catch (error) {
-    console.error("Error predicting batch categories:", error);
+    console.error("Error predicting batch categories:", error.message);
     return null;
   }
 };

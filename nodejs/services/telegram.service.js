@@ -9,7 +9,7 @@ const sendMessage = async (chatId, text) => {
     });
     return response.data.result; // Return message object for later editing
   } catch (error) {
-    console.error("Error sending Telegram message:", error);
+    console.error("Error sending Telegram message:", error.message);
     return false;
   }
 };
@@ -22,7 +22,7 @@ const sendChatAction = async (chatId, action = "typing") => {
     });
     return true;
   } catch (error) {
-    console.error("Error sending chat action:", error);
+    console.error("Error sending chat action:", error.message);
     return false;
   }
 };
@@ -35,7 +35,7 @@ const sendWaitingMessage = async (chatId) => {
     });
     return response.data.result; // Return message object with message_id
   } catch (error) {
-    console.error("Error sending waiting message:", error);
+    console.error("Error sending waiting message:", error.message);
     return null;
   }
 };
@@ -49,7 +49,7 @@ const editMessage = async (chatId, messageId, newText) => {
     });
     return true;
   } catch (error) {
-    console.error("Error editing message:", error);
+    console.error("Error editing message:", error.message);
     return false;
   }
 };

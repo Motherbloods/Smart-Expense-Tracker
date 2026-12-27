@@ -141,7 +141,7 @@ const handleBatchCorrection = async (
           });
         }
       } catch (error) {
-        console.error("Unexpected error in batch correction:", error);
+        console.error("Unexpected error in batch correction:", error.message);
         failedCorrections.push({
           input: correction,
           reason: "Kesalahan sistem",
@@ -164,7 +164,7 @@ const handleBatchCorrection = async (
           };
           await appendFeedback(feedback);
         } catch (error) {
-          console.error("Error appending feedback:", error);
+          console.error("Error appending feedback:", error.message);
         }
 
         replyText += `- ${item.index}. "${
@@ -203,7 +203,7 @@ const handleBatchCorrection = async (
     await sendMessage(telegramId, replyText);
     return res.status(200).send("OK");
   } catch (error) {
-    console.error("Critical error in handleBatchCorrection:", error);
+    console.error("Critical error in handleBatchCorrection:", error.message);
 
     try {
       await sendMessage(

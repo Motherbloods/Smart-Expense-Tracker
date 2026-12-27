@@ -17,7 +17,7 @@ const handleSingleCorrection = async (
 ) => {
   try {
   } catch (error) {
-    console.error("Critical error in handleSingleCorrection:", error);
+    console.error("Critical error in handleSingleCorrection:", error.message);
 
     try {
       await sendMessage(
@@ -110,7 +110,7 @@ const handleSingleCorrection = async (
     res.status(200).send("OK");
     return;
   } catch (error) {
-    console.error("Error saving corrected expense:", error);
+    console.error("Error saving corrected expense:", error.message);
     await sendMessage(
       telegramId,
       `❌ Gagal menyimpan: "${userSession.activity}". Silakan coba lagi nanti.`
