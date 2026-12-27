@@ -1,3 +1,4 @@
+const withTransaction = require("../utils/transaction");
 const ExpenseTracker = require("../models/expense");
 const Income = require("../models/income");
 const { createActivityLog } = require("./activity.service");
@@ -208,9 +209,13 @@ const deleteExpenseService = async (expenseId, userId) => {
   return expense;
 };
 
+const createExpenseServiceAtomic = (...args) => withTransaction(() => createExpenseService(...args));
+const editExpenseServiceAtomic = (...args) => withTransaction(() => editExpenseService(...args));
+const deleteExpenseServiceAtomic = (...args) => withTransaction(() => deleteExpenseService(...args));
+
 module.exports = {
   getExpensesService,
-  createExpenseService,
-  editExpenseService,
-  deleteExpenseService,
+  createExpenseService: createExpenseServiceAtomic,
+  editExpenseService: editExpenseServiceAtomic,
+  deleteExpenseService: deleteExpenseServiceAtomic,
 };
