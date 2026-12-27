@@ -331,19 +331,30 @@ function Dashboard() {
     });
   };
 
+  const getErrorMessage = (error, fallback) =>
+    error.response?.data?.message || fallback;
+
+  const refreshIncomes = async () => {
+    try {
+      apiCache.invalidate(`incomes_${telegramId}`);
+      const incomeResponse = await getIncomes();
+      setIncomes(incomeResponse.data.data);
+    } catch (error) {
+      console.error("Error refreshing incomes:", error);
+    }
+  };
+
   const onAddExpense = async (newExpense) => {
     try {
       setIsLoading(true);
       const response = await createExpense(newExpense);
-      if (response.data && response.data.data) {
-        setExpenses((prev) => [response.data.data, ...prev]);
-        apiCache.invalidate(`incomes_${telegramId}`);
-        const incomeResponse = await getIncomes();
-        setIncomes(incomeResponse.data.data);
-      }
+      const created = response.data?.data;
+      if (!created) throw new Error("No data returned from server");
+      setExpenses((prev) => [created, ...prev.filter((item) => item._id !== created._id)]);
+      await refreshIncomes();
     } catch (error) {
-      console.error("Error adding expense:", error);
-      toast.error("Gagal menambahkan pengeluaran");
+      toast.error(getErrorMessage(error, "Gagal menambahkan pengeluaran"));
+      throw error;
     } finally {
       setIsLoading(false);
     }
@@ -354,19 +365,15 @@ function Dashboard() {
       setIsLoading(true);
       const { id, ...expenseData } = updatedExpense;
       const response = await editExpense(expenseData, id);
-      if (response.data && response.data.data) {
-        setExpenses((prev) =>
-          prev.map((expense) =>
-            expense._id === id ? response.data.data : expense,
-          ),
-        );
-        apiCache.invalidate(`incomes_${telegramId}`);
-        const incomeResponse = await getIncomes();
-        setIncomes(incomeResponse.data.data);
-      }
+      const updated = response.data?.data;
+      if (!updated) throw new Error("No data returned from server");
+      setExpenses((prev) =>
+        prev.map((expense) => (expense._id === id ? updated : expense)),
+      );
+      await refreshIncomes();
     } catch (error) {
-      console.error("Error updating expense:", error);
-      toast.error("Gagal memperbarui pengeluaran");
+      toast.error(getErrorMessage(error, "Gagal memperbarui pengeluaran"));
+      throw error;
     } finally {
       setIsLoading(false);
     }
@@ -376,16 +383,13 @@ function Dashboard() {
     try {
       setIsLoading(true);
       const response = await deleteExpense(id);
-      if (response.data && response.data.success) {
-        setExpenses((prev) => prev.filter((expense) => expense._id !== id));
-        apiCache.invalidate(`incomes_${telegramId}`);
-        const incomeResponse = await getIncomes();
-        setIncomes(incomeResponse.data.data);
-        toast.success("Pengeluaran berhasil dihapus 🗑️");
-      }
+      if (!response.data?.success) throw new Error("Delete rejected");
+      setExpenses((prev) => prev.filter((expense) => expense._id !== id));
+      setExpenseEdit((current) => (current?._id === id ? null : current));
+      await refreshIncomes();
+      toast.success("Pengeluaran berhasil dihapus");
     } catch (error) {
-      console.error("Error deleting expense:", error);
-      toast.error("Gagal menghapus pengeluaran");
+      toast.error(getErrorMessage(error, "Gagal menghapus pengeluaran"));
     } finally {
       setIsLoading(false);
     }
@@ -393,24 +397,16 @@ function Dashboard() {
 
   const handleEditExpense = (expense) => setExpenseEdit(expense);
 
-  // Income handlers
   const onAddIncome = async (newIncome) => {
     try {
       setIsLoading(true);
       const response = await createIncome(newIncome, telegramId);
-      const newIncomeData = response?.data?.data || response?.data;
-      if (newIncomeData) {
-        setIncomes((prev) => [newIncomeData, ...prev]);
-        apiCache.invalidate(`incomes_${telegramId}`);
-      } else {
-        throw new Error("No data returned from server");
-      }
+      const created = response?.data;
+      if (!created) throw new Error("No data returned from server");
+      setIncomes((prev) => [created, ...prev.filter((item) => item._id !== created._id)]);
     } catch (error) {
-      console.error("Error adding income:", error);
-      toast.error("❌ Gagal menambahkan pemasukan", {
-        position: "top-right",
-        autoClose: 3000,
-      });
+      toast.error(getErrorMessage(error, "Gagal menambahkan pemasukan"));
+      throw error;
     } finally {
       setIsLoading(false);
     }
@@ -421,25 +417,15 @@ function Dashboard() {
       setIsLoading(true);
       const { id, ...incomeData } = updatedIncome;
       const response = await editIncome(id, incomeData, telegramId);
-      const updatedData = response?.data?.data || response?.data;
-      if (updatedData) {
-        setIncomes((prev) =>
-          prev.map((income) => (income._id === id ? updatedData : income)),
-        );
-        apiCache.invalidate(`incomes_${telegramId}`);
-        toast.success("✅ Pemasukan berhasil diperbarui", {
-          position: "top-right",
-          autoClose: 3000,
-        });
-      } else {
-        throw new Error("No data returned from server");
-      }
+      const updated = response?.data?.data;
+      if (!updated) throw new Error("No data returned from server");
+      setIncomes((prev) =>
+        prev.map((income) => (income._id === id ? updated : income)),
+      );
+      toast.success("Pemasukan berhasil diperbarui");
     } catch (error) {
-      console.error("Error updating income:", error);
-      toast.error("❌ Gagal memperbarui pemasukan", {
-        position: "top-right",
-        autoClose: 3000,
-      });
+      toast.error(getErrorMessage(error, "Gagal memperbarui pemasukan"));
+      throw error;
     } finally {
       setIsLoading(false);
     }
@@ -449,21 +435,12 @@ function Dashboard() {
     try {
       setIsLoading(true);
       const response = await deleteIncome(id, telegramId);
-      if (response.data && response.data.success) {
-        setIncomes((prev) => prev.filter((income) => income._id !== id));
-        apiCache.invalidate(`incomes_${telegramId}`);
-        toast.success("✅ Pemasukan berhasil dihapus");
-      }
+      if (!response.data?.success) throw new Error("Delete rejected");
+      setIncomes((prev) => prev.filter((income) => income._id !== id));
+      setIncomeEdit((current) => (current?._id === id ? null : current));
+      toast.success("Pemasukan berhasil dihapus");
     } catch (error) {
-      console.error("Error deleting income:", error);
-      if (error.response && error.response.status === 400) {
-        const errorMessage =
-          error.response.data?.message ||
-          "Income tidak bisa dihapus karena sudah dipakai pada pengeluaran";
-        toast.warning(errorMessage, { position: "top-right", autoClose: 5000 });
-      } else {
-        toast.error("❌ Gagal menghapus pemasukan. Silakan coba lagi.");
-      }
+      toast.error(getErrorMessage(error, "Gagal menghapus pemasukan. Silakan coba lagi."));
     } finally {
       setIsLoading(false);
     }

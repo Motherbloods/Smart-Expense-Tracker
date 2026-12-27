@@ -1,10 +1,25 @@
 import { useEffect, useState } from "react";
 import { toast } from "react-toastify";
+import CurrencyInput from "../../components/inputs/CurrencyInput";
+import {
+  capitalizeWords,
+  formatNumber,
+  toDateInput,
+  withTime,
+} from "../../utils/formInput";
 import {
   PlusCircle,
   Edit3,
   X,
 } from "lucide-react";
+
+const emptyForm = () => ({
+  name: "",
+  amount: "",
+  source: "",
+  notes: "",
+  date: toDateInput(),
+});
 
 function IncomeForm({
   onAddIncome,
@@ -14,128 +29,96 @@ function IncomeForm({
   setIncomeEdit,
   isLoading,
 }) {
-  const [formData, setFormData] = useState({
-    name: "",
-    amount: "",
-    source: "",
-    notes: "",
-    date: new Date().toISOString().split("T")[0],
-  });
-  const [displayAmount, setDisplayAmount] = useState("");
+  const [formData, setFormData] = useState(emptyForm);
   const [isCustomSource, setIsCustomSource] = useState(false);
   const [focused, setFocused] = useState(null);
 
   const uniqueSources = [
-    ...new Set(incomesData.map((income) => income.source)),
+    ...new Set(
+      [...incomesData.map((income) => income.source), incomeEdit?.source].filter(Boolean),
+    ),
   ];
 
   useEffect(() => {
-    if (incomeEdit) {
-      const incomeDate = new Date(incomeEdit.date);
-      const formattedDate = incomeDate.toISOString().split("T")[0];
-      setFormData({
-        name: incomeEdit.name,
-        amount: incomeEdit.amount,
-        source: incomeEdit.source,
-        notes: incomeEdit.notes || "",
-        date: formattedDate,
-      });
-      setDisplayAmount(
-        new Intl.NumberFormat("id-ID").format(incomeEdit.amount),
-      );
+    setIsCustomSource(false);
+    if (!incomeEdit) {
+      setFormData(emptyForm());
+      return;
     }
+    setFormData({
+      name: incomeEdit.name,
+      amount: String(Math.round(incomeEdit.amount)),
+      source: incomeEdit.source,
+      notes: incomeEdit.notes || "",
+      date: toDateInput(incomeEdit.date),
+    });
   }, [incomeEdit]);
+
+  const usedAmount = incomeEdit
+    ? Math.max(0, incomeEdit.amount - (incomeEdit.remainingAmount ?? incomeEdit.amount))
+    : 0;
+  const amountError =
+    formData.amount && Number(formData.amount) < usedAmount
+      ? `Minimal Rp ${formatNumber(usedAmount)} karena sudah terpakai`
+      : null;
 
   const handleChange = (e) => {
     const { name, value } = e.target;
-    if (name === "name" || name === "source") {
-      const capitalized = value
-        .split(" ")
-        .map(
-          (word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase(),
-        )
-        .join(" ");
-      setFormData((prev) => ({ ...prev, [name]: capitalized }));
-    } else if (name === "amount") {
-      const numericValue = value.replace(/\D/g, "");
-      setFormData((prev) => ({ ...prev, [name]: numericValue }));
-      setDisplayAmount(
-        numericValue ? new Intl.NumberFormat("id-ID").format(numericValue) : "",
-      );
-    } else {
-      setFormData((prev) => ({ ...prev, [name]: value }));
-    }
+    setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
-  const handleClick = async () => {
-    if (
-      !formData.name ||
-      !formData.amount ||
-      !formData.source ||
-      !formData.date
-    ) {
-      toast.error(
-        "Mohon lengkapi field yang wajib (nama, jumlah, sumber, tanggal).",
-        {
-          position: "top-right",
-          autoClose: 3000,
-        },
-      );
+  const handleBlur = (e) => {
+    const { name, value } = e.target;
+    setFocused(null);
+    setFormData((prev) => ({ ...prev, [name]: capitalizeWords(value.trim()) }));
+  };
+
+  const getError = () => {
+    if (!formData.name.trim()) return "Isi nama pemasukan.";
+    if (!Number(formData.amount)) return "Isi jumlah pemasukan.";
+    if (!formData.source.trim()) return "Pilih atau isi sumber pemasukan.";
+    if (!formData.date) return "Isi tanggal.";
+    return amountError;
+  };
+
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    if (isLoading) return;
+    const error = getError();
+    if (error) {
+      toast.error(error, { toastId: "form-error" });
       return;
     }
+
+    const incomeData = {
+      name: capitalizeWords(formData.name.trim()),
+      amount: Number(formData.amount),
+      source: capitalizeWords(formData.source.trim()),
+      notes: formData.notes.trim(),
+      date: withTime(formData.date, incomeEdit?.date),
+    };
+
     try {
-      const currentTime = new Date().toTimeString().split(" ")[0];
-      const fullDateTime = new Date(`${formData.date}T${currentTime}`);
-      const incomeData = {
-        name: formData.name,
-        amount: Number(formData.amount),
-        source: formData.source,
-        notes: formData.notes,
-        date: fullDateTime,
-      };
       if (incomeEdit) {
         await onUpdateIncome({ id: incomeEdit._id, ...incomeData });
         setIncomeEdit(null);
       } else {
         await onAddIncome(incomeData);
-        toast.success("✅ Pemasukan berhasil ditambahkan", {
-          position: "top-right",
-          autoClose: 3000,
-        });
+        toast.success("Pemasukan berhasil ditambahkan");
+        setFormData(emptyForm());
+        setIsCustomSource(false);
       }
-      setFormData({
-        name: "",
-        amount: "",
-        source: "",
-        notes: "",
-        date: new Date().toISOString().split("T")[0],
-      });
-      setDisplayAmount("");
-      setIsCustomSource(false);
-    } catch (error) {
-      console.error("Error saat menyimpan pemasukan:", error);
+    } catch (submitError) {
+      console.error("Error saat menyimpan pemasukan:", submitError);
     }
   };
 
-  const handleCancel = () => {
-    setFormData({
-      name: "",
-      amount: "",
-      source: "",
-      notes: "",
-      date: new Date().toISOString().split("T")[0],
-    });
-    setDisplayAmount("");
-    setIsCustomSource(false);
-    setIncomeEdit(null);
+  const handleCancel = () => setIncomeEdit(null);
+
+  const getInputClass = (fieldName, hasError = false) => {
+    if (hasError) return "field-input is-error";
+    return `field-input ${focused === fieldName ? "is-focused" : ""}`;
   };
-
-  const inputBase = "field-input";
-  const inputFocus = "is-focused";
-  const inputIdle = "";
-
-  const getInputClass = (fieldName) =>
-    `${inputBase} ${focused === fieldName ? inputFocus : inputIdle}`;
 
   return (
     <div className="form-card">
@@ -163,6 +146,8 @@ function IncomeForm({
         </div>
         {incomeEdit && (
           <button
+            type="button"
+            aria-label="Batalkan edit"
             onClick={handleCancel}
             className="w-7 h-7 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center transition-colors"
             title="Batalkan edit"
@@ -172,7 +157,7 @@ function IncomeForm({
         )}
       </div>
 
-      <div className="form-body">
+      <form className="form-body" onSubmit={handleSubmit} noValidate>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="space-y-1.5">
             <label htmlFor="income-name" className="field-label">
@@ -183,10 +168,13 @@ function IncomeForm({
               type="text"
               
               id="income-name"
+              name="name"
+              maxLength={100}
+              autoComplete="off"
               value={formData.name}
               onChange={handleChange}
               onFocus={() => setFocused("name")}
-              onBlur={() => setFocused(null)}
+              onBlur={handleBlur}
               placeholder="mis. Gaji Bulanan"
               className={getInputClass("name")}
             />
@@ -196,23 +184,17 @@ function IncomeForm({
             <label htmlFor="income-amount" className="field-label">
               Jumlah Pemasukan
             </label>
-            <div className="relative">
-              <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-medium text-slate-500 pointer-events-none">
-                Rp
-              </span>
-              <input
-                type="text"
-                
-                id="income-amount"
-                value={displayAmount}
-                onChange={handleChange}
-                onFocus={() => setFocused("amount")}
-                onBlur={() => setFocused(null)}
-                placeholder="0"
-                className={`${getInputClass("amount")} field-input--prefixed mono`}
-                disabled={isLoading}
-              />
-            </div>
+            <CurrencyInput
+              id="income-amount"
+              value={formData.amount}
+              onValueChange={(amount) => setFormData((prev) => ({ ...prev, amount }))}
+              placeholder="0"
+              className={getInputClass("amount", !!amountError)}
+              onFocus={() => setFocused("amount")}
+              onBlur={() => setFocused(null)}
+              disabled={isLoading}
+            />
+            {amountError && <p className="text-xs text-red-500">{amountError}</p>}
           </div>
         </div>
 
@@ -225,6 +207,7 @@ function IncomeForm({
               <select
                 
                 id="income-source"
+                name="source"
                 value={formData.source}
                 onChange={(e) => {
                   if (e.target.value === "__other__") {
@@ -255,14 +238,14 @@ function IncomeForm({
                   type="text"
                   
                   id="income-source"
+                name="source"
                   placeholder="Masukkan sumber baru"
+                  maxLength={100}
+                  autoComplete="off"
                   value={formData.source}
                   onChange={handleChange}
                   onFocus={() => setFocused("source")}
-                  onBlur={() => {
-                    setFocused(null);
-                    if (!formData.source) setIsCustomSource(false);
-                  }}
+                  onBlur={handleBlur}
                   className={getInputClass("source")}
                   disabled={isLoading}
                   autoFocus
@@ -289,6 +272,7 @@ function IncomeForm({
               type="date"
               
               id="income-date"
+              name="date"
               value={formData.date}
               onChange={handleChange}
               onFocus={() => setFocused("date")}
@@ -309,6 +293,8 @@ function IncomeForm({
           <textarea
             
             id="income-notes"
+            name="notes"
+            maxLength={200}
             value={formData.notes}
             onChange={handleChange}
             onFocus={() => setFocused("notes")}
@@ -322,7 +308,7 @@ function IncomeForm({
 
         <div className="flex items-center gap-3 pt-1">
           <button
-            onClick={handleClick}
+            type="submit"
             disabled={isLoading}
             className="dash-btn-primary"
           >
@@ -363,6 +349,7 @@ function IncomeForm({
           </button>
           {incomeEdit && (
             <button
+              type="button"
               onClick={handleCancel}
               disabled={isLoading}
               className="dash-btn-secondary"
@@ -371,7 +358,7 @@ function IncomeForm({
             </button>
           )}
         </div>
-      </div>
+      </form>
     </div>
   );
 }

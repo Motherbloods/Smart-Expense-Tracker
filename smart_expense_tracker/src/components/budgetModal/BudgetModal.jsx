@@ -1,12 +1,8 @@
 import { toast } from "react-toastify";
 import { updateMonthlyBudget } from "../../api/loginService";
+import CurrencyInput from "../inputs/CurrencyInput";
 
 function BudgetModal({ telegramId, setShowBudgetModal, setMonthlyBudget, monthlyBudget, originalMonthlyBudget }) {
-    const handleBudgetChange = (e) => {
-        const numericValue = e.target.value.replace(/\D/g, '');
-        setMonthlyBudget(numericValue ? parseInt(numericValue) : 0);
-    };
-
     const handleCancel = () => {
         setMonthlyBudget(originalMonthlyBudget);
         setShowBudgetModal(false);
@@ -43,21 +39,13 @@ function BudgetModal({ telegramId, setShowBudgetModal, setMonthlyBudget, monthly
                         <label htmlFor="budget-amount" className="field-label" style={{ marginBottom: "0.375rem" }}>
                             Jumlah Budget
                         </label>
-                        <div className="relative">
-                            <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-medium text-slate-500">
-                                Rp
-                            </span>
-                            <input
-                                id="budget-amount"
-                                type="text"
-                                inputMode="numeric"
-                                value={monthlyBudget.toLocaleString('id-ID')}
-                                onChange={handleBudgetChange}
-                                placeholder="0"
-                                className="field-input field-input--prefixed mono"
-                                autoFocus
-                            />
-                        </div>
+                        <CurrencyInput
+                            id="budget-amount"
+                            value={monthlyBudget || ""}
+                            onValueChange={(digits) => setMonthlyBudget(Number(digits))}
+                            placeholder="0"
+                            autoFocus
+                        />
                     </div>
                     <div className="flex justify-end gap-2">
                         <button onClick={handleCancel} className="dash-btn-secondary">

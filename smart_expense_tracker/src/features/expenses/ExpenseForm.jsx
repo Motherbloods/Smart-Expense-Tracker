@@ -1,12 +1,29 @@
 import { useEffect, useMemo, useState } from "react";
+import CurrencyInput from "../../components/inputs/CurrencyInput";
+import {
+  capitalizeWords,
+  formatNumber,
+  toDateInput,
+  withTime,
+} from "../../utils/formInput";
 import { toast } from "react-toastify";
 import {
   PlusCircle,
   Edit3,
   X,
   AlertCircle,
-  Info,
 } from "lucide-react";
+
+const emptyForm = () => ({
+  name: "",
+  amount: "",
+  category: "",
+  sourceIncomeId: "",
+  date: toDateInput(),
+});
+
+const getIncomeId = (expense) =>
+  (typeof expense.incomeId === "object" ? expense.incomeId?._id : expense.incomeId) || "";
 
 function ExpenseForm({
   onAddExpense,
@@ -17,15 +34,7 @@ function ExpenseForm({
   setExpenseEdit,
   isLoading,
 }) {
-  const [formData, setFormData] = useState({
-    name: "",
-    amount: "",
-    category: "",
-    sourceIncomeId: "",
-    date: new Date().toISOString().split("T")[0],
-  });
-  const [displayAmount, setDisplayAmount] = useState("");
-  const [selectedIncome, setSelectedIncome] = useState(null);
+  const [formData, setFormData] = useState(emptyForm);
   const [isCustomCategory, setIsCustomCategory] = useState(false);
   const [focused, setFocused] = useState(null);
 
@@ -34,234 +43,77 @@ function ExpenseForm({
     [incomesData],
   );
 
-  const availableIncomes = useMemo(
-    () => allIncomes.filter((income) => income.remainingAmount > 0),
-    [allIncomes],
-  );
-
   const uniqueCategories = [
-    ...new Set(expensesData.map((expense) => expense.category)),
+    ...new Set(
+      [...expensesData.map((expense) => expense.category), expenseEdit?.category].filter(Boolean),
+    ),
   ];
 
   useEffect(() => {
-    if (!expenseEdit) return;
-    const expenseDate = new Date(expenseEdit.date);
-    const formattedDate = expenseDate.toISOString().split("T")[0];
-    const incomeIdValue =
-      typeof expenseEdit.incomeId === "object"
-        ? expenseEdit.incomeId?._id
-        : expenseEdit.incomeId;
-    setFormData({
-      name: expenseEdit.name,
-      amount: expenseEdit.amount,
-      category: expenseEdit.category,
-      sourceIncomeId: incomeIdValue || "",
-      date: formattedDate,
-    });
-    setDisplayAmount(new Intl.NumberFormat("id-ID").format(expenseEdit.amount));
-    if (incomeIdValue) {
-      const editIncome =
-        allIncomes.find((income) => income._id === incomeIdValue) || null;
-      setSelectedIncome(editIncome);
-    }
-  }, [allIncomes, expenseEdit]);
-
-  useEffect(() => {
-    if (!selectedIncome) return;
-    const refreshedIncome = allIncomes.find(
-      (income) => income._id === selectedIncome._id,
-    );
-    if (!refreshedIncome || refreshedIncome.remainingAmount <= 0) {
-      setSelectedIncome(null);
-      setFormData((prev) => ({ ...prev, sourceIncomeId: "" }));
-      toast.warning("Sumber pendapatan yang dipilih sudah tidak tersedia", {
-        position: "top-right",
-        autoClose: 3000,
-        theme: "colored",
-      });
+    setIsCustomCategory(false);
+    if (!expenseEdit) {
+      setFormData(emptyForm());
       return;
     }
-    if (refreshedIncome.remainingAmount !== selectedIncome.remainingAmount) {
-      setSelectedIncome(refreshedIncome);
-    }
-  }, [allIncomes, selectedIncome]);
+    setFormData({
+      name: expenseEdit.name,
+      amount: String(Math.round(expenseEdit.amount)),
+      category: expenseEdit.category,
+      sourceIncomeId: getIncomeId(expenseEdit),
+      date: toDateInput(expenseEdit.date),
+    });
+  }, [expenseEdit]);
 
-  const validateAmountAgainstIncome = (amount, income) => {
-    if (!income || !amount) return true;
-    let availableAmount = income.remainingAmount;
-    if (expenseEdit && expenseEdit.incomeId) {
-      const editIncomeId =
-        typeof expenseEdit.incomeId === "object"
-          ? expenseEdit.incomeId?._id
-          : expenseEdit.incomeId;
-      if (editIncomeId === income._id)
-        availableAmount += Number(expenseEdit.amount);
-    }
-    return Number(amount) <= availableAmount;
-  };
+  const getAvailable = (income) =>
+    income.remainingAmount +
+    (expenseEdit && getIncomeId(expenseEdit) === income._id ? Number(expenseEdit.amount) : 0);
 
-  const showErrorToast = (message) => {
-    if (!toast.isActive("form-error")) {
-      toast.error(message, {
-        toastId: "form-error",
-        position: "top-right",
-        autoClose: 3000,
-        theme: "colored",
-      });
-    }
-  };
+  const availableIncomes = allIncomes.filter((income) => getAvailable(income) > 0);
+  const selectedIncome =
+    allIncomes.find((income) => income._id === formData.sourceIncomeId) || null;
+  const availableAmount = selectedIncome ? getAvailable(selectedIncome) : null;
+  const validationMsg =
+    availableAmount !== null && Number(formData.amount) > availableAmount
+      ? `Melebihi saldo sebesar Rp ${formatNumber(Number(formData.amount) - availableAmount)}`
+      : null;
+  const hasNoAvailableIncomes = availableIncomes.length === 0 && !expenseEdit;
 
   const handleChange = (e) => {
     const { name, value } = e.target;
-    if (name === "name" || name === "category") {
-      const capitalized = value
-        .split(" ")
-        .map(
-          (word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase(),
-        )
-        .join(" ");
-      setFormData((prev) => ({ ...prev, [name]: capitalized }));
-      return;
-    }
-    if (name === "amount") {
-      if (!selectedIncome && !expenseEdit) {
-        showErrorToast("Pilih sumber pendapatan terlebih dahulu");
-        return;
-      }
-      const numericValue = value.replace(/\D/g, "");
-      if (
-        selectedIncome &&
-        numericValue &&
-        !validateAmountAgainstIncome(numericValue, selectedIncome)
-      ) {
-        let availableAmount = selectedIncome.remainingAmount;
-        if (expenseEdit && expenseEdit.incomeId) {
-          const editIncomeId =
-            typeof expenseEdit.incomeId === "object"
-              ? expenseEdit.incomeId?._id
-              : expenseEdit.incomeId;
-          if (editIncomeId === selectedIncome._id)
-            availableAmount += Number(expenseEdit.amount);
-        }
-        showErrorToast(
-          `Jumlah tidak boleh melebihi saldo ${selectedIncome.name}: Rp ${new Intl.NumberFormat("id-ID").format(availableAmount)}`,
-        );
-        return;
-      }
-      setFormData((prev) => ({ ...prev, [name]: numericValue }));
-      setDisplayAmount(
-        numericValue ? new Intl.NumberFormat("id-ID").format(numericValue) : "",
-      );
-      return;
-    }
-    if (name === "sourceIncomeId") {
-      const selected =
-        allIncomes.find((income) => income._id === value) || null;
-      setFormData((prev) => ({ ...prev, sourceIncomeId: value }));
-      setSelectedIncome(selected);
-      if (
-        formData.amount &&
-        selected &&
-        !validateAmountAgainstIncome(formData.amount, selected)
-      ) {
-        let availableAmount = selected.remainingAmount;
-        if (expenseEdit && expenseEdit.incomeId) {
-          const editIncomeId =
-            typeof expenseEdit.incomeId === "object"
-              ? expenseEdit.incomeId?._id
-              : expenseEdit.incomeId;
-          if (editIncomeId === selected._id)
-            availableAmount += Number(expenseEdit.amount);
-        }
-        toast.error(
-          `Jumlah pengeluaran melebihi saldo ${selected.name}: Rp ${new Intl.NumberFormat("id-ID").format(availableAmount)}. Jumlah telah direset.`,
-          { position: "top-right", autoClose: 4000, theme: "colored" },
-        );
-        setFormData((prev) => ({ ...prev, amount: "" }));
-        setDisplayAmount("");
-      }
-      return;
-    }
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
-  const isFormValid = () => {
-    const basicFieldsValid =
-      formData.name && formData.amount && formData.category && formData.date;
-    let sourceId = formData.sourceIncomeId;
-    if (typeof sourceId === "object" && sourceId !== null)
-      sourceId = sourceId._id;
-    const sourceIncomeValid = sourceId || (expenseEdit && expenseEdit.incomeId);
-    const amountValid =
-      !selectedIncome ||
-      validateAmountAgainstIncome(formData.amount, selectedIncome);
-    const hasAvailableSources = availableIncomes.length > 0 || expenseEdit;
-    return (
-      basicFieldsValid &&
-      sourceIncomeValid &&
-      amountValid &&
-      hasAvailableSources
-    );
+  const handleBlur = (e) => {
+    const { name, value } = e.target;
+    setFocused(null);
+    setFormData((prev) => ({ ...prev, [name]: capitalizeWords(value.trim()) }));
   };
 
-  const handleClick = async () => {
-    if (!isFormValid()) {
-      if (availableIncomes.length === 0 && !expenseEdit) {
-        toast.error(
-          "Tidak ada pemasukan tersedia. Silakan tambahkan pemasukan terlebih dahulu.",
-        );
-      } else if (
-        !formData.name ||
-        !formData.amount ||
-        !formData.category ||
-        !formData.date
-      ) {
-        toast.error("Mohon lengkapi semua field yang diperlukan.");
-      } else {
-        let sourceId = formData.sourceIncomeId;
-        if (typeof sourceId === "object" && sourceId !== null)
-          sourceId = sourceId._id;
-        if (!sourceId && !(expenseEdit && expenseEdit.incomeId)) {
-          toast.error("Mohon pilih sumber pendapatan.");
-        } else if (
-          selectedIncome &&
-          !validateAmountAgainstIncome(formData.amount, selectedIncome)
-        ) {
-          toast.error("Jumlah pengeluaran melebihi saldo yang tersedia.");
-        }
-      }
+  const getError = () => {
+    if (!formData.name.trim()) return "Isi nama pengeluaran.";
+    if (!formData.sourceIncomeId) return "Pilih sumber pendapatan.";
+    if (!formData.category.trim()) return "Pilih atau isi kategori.";
+    if (!Number(formData.amount)) return "Isi jumlah pengeluaran.";
+    if (!formData.date) return "Isi tanggal.";
+    return validationMsg;
+  };
+
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    if (isLoading) return;
+    const error = getError();
+    if (error) {
+      toast.error(error, { toastId: "form-error" });
       return;
     }
 
-    const currentTime = new Date().toTimeString().split(" ")[0];
-    const fullDateTime = new Date(`${formData.date}T${currentTime}`);
-    let finalSourceIncomeId = formData.sourceIncomeId;
-    if (
-      typeof finalSourceIncomeId === "object" &&
-      finalSourceIncomeId !== null
-    ) {
-      finalSourceIncomeId = finalSourceIncomeId._id;
-    }
-    if (!finalSourceIncomeId && expenseEdit) {
-      finalSourceIncomeId =
-        typeof expenseEdit.incomeId === "object"
-          ? expenseEdit.incomeId._id
-          : expenseEdit.incomeId;
-    }
-    const finalSourceIncomeName = selectedIncome
-      ? selectedIncome.name
-      : expenseEdit
-        ? typeof expenseEdit.incomeId === "object"
-          ? expenseEdit.incomeId.name
-          : expenseEdit.sourceIncomeName || ""
-        : "";
-
     const expenseData = {
       ...formData,
-      sourceIncomeId: finalSourceIncomeId,
+      name: capitalizeWords(formData.name.trim()),
+      category: capitalizeWords(formData.category.trim()),
       amount: Number(formData.amount),
-      date: fullDateTime,
-      sourceIncomeName: finalSourceIncomeName,
+      date: withTime(formData.date, expenseEdit?.date),
+      sourceIncomeName: selectedIncome?.name || "",
     };
 
     try {
@@ -272,84 +124,21 @@ function ExpenseForm({
       } else {
         await onAddExpense(expenseData);
         toast.success("Pengeluaran berhasil ditambahkan");
+        setFormData(emptyForm());
+        setIsCustomCategory(false);
       }
-      setFormData({
-        name: "",
-        amount: "",
-        category: "",
-        sourceIncomeId: "",
-        date: new Date().toISOString().split("T")[0],
-      });
-      setDisplayAmount("");
-      setSelectedIncome(null);
-      setIsCustomCategory(false);
-    } catch (error) {
-      console.error("Error saat menyimpan pengeluaran:", error);
-      toast.error("Terjadi kesalahan. Silakan coba lagi");
+    } catch (submitError) {
+      console.error("Error saat menyimpan pengeluaran:", submitError);
     }
   };
 
-  const handleCancel = () => {
-    setFormData({
-      name: "",
-      amount: "",
-      category: "",
-      sourceIncomeId: "",
-      date: new Date().toISOString().split("T")[0],
-    });
-    setDisplayAmount("");
-    setSelectedIncome(null);
-    setExpenseEdit(null);
-    setIsCustomCategory(false);
-  };
-
-  const getAmountValidationMessage = () => {
-    if (!formData.amount || !selectedIncome) return null;
-    if (!validateAmountAgainstIncome(formData.amount, selectedIncome)) {
-      let availableAmount = selectedIncome.remainingAmount;
-      if (expenseEdit && expenseEdit.incomeId) {
-        const editIncomeId =
-          typeof expenseEdit.incomeId === "object"
-            ? expenseEdit.incomeId?._id
-            : expenseEdit.incomeId;
-        if (editIncomeId === selectedIncome._id)
-          availableAmount += Number(expenseEdit.amount);
-      }
-      return `Melebihi saldo: Rp ${new Intl.NumberFormat("id-ID").format(availableAmount)}`;
-    }
-    return null;
-  };
-
-  const hasNoAvailableIncomes = availableIncomes.length === 0 && !expenseEdit;
-
-  const inputBase = "field-input";
-  const inputFocus = "is-focused";
-  const inputIdle = "";
-  const inputDisabled = "is-disabled";
+  const handleCancel = () => setExpenseEdit(null);
 
   const getInputClass = (fieldName, hasError = false) => {
-    if (hasNoAvailableIncomes) return `${inputBase} ${inputDisabled}`;
-    if (hasError)
-      return `${inputBase} is-error`;
-    return `${inputBase} ${focused === fieldName ? inputFocus : inputIdle}`;
+    if (hasNoAvailableIncomes) return "field-input is-disabled";
+    if (hasError) return "field-input is-error";
+    return `field-input ${focused === fieldName ? "is-focused" : ""}`;
   };
-
-  const getAvailableAmount = () => {
-    if (!selectedIncome) return null;
-    let amount = selectedIncome.remainingAmount;
-    if (expenseEdit && expenseEdit.incomeId) {
-      const editIncomeId =
-        typeof expenseEdit.incomeId === "object"
-          ? expenseEdit.incomeId?._id
-          : expenseEdit.incomeId;
-      if (editIncomeId === selectedIncome._id)
-        amount += Number(expenseEdit.amount);
-    }
-    return amount;
-  };
-
-  const validationMsg = getAmountValidationMessage();
-  const availableAmount = getAvailableAmount();
 
   return (
     <div className="form-card">
@@ -377,6 +166,8 @@ function ExpenseForm({
         </div>
         {expenseEdit && (
           <button
+            type="button"
+            aria-label="Batalkan edit"
             onClick={handleCancel}
             className="w-7 h-7 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center transition-colors"
           >
@@ -385,7 +176,7 @@ function ExpenseForm({
         )}
       </div>
 
-      <div className="form-body">
+      <form className="form-body" onSubmit={handleSubmit} noValidate>
         {hasNoAvailableIncomes && (
           <div className="flex items-start gap-3 p-4 bg-amber-50 border border-amber-200 rounded-lg">
             <AlertCircle size={16} className="text-amber-500 mt-0.5 shrink-0" />
@@ -411,10 +202,13 @@ function ExpenseForm({
               type="text"
               
               id="expense-name"
+              name="name"
+              maxLength={100}
+              autoComplete="off"
               value={formData.name}
               onChange={handleChange}
               onFocus={() => setFocused("name")}
-              onBlur={() => setFocused(null)}
+              onBlur={handleBlur}
               placeholder="mis. Belanja Bulanan"
               className={getInputClass("name")}
             />
@@ -428,6 +222,7 @@ function ExpenseForm({
             <select
               
               id="expense-sourceIncomeId"
+              name="sourceIncomeId"
               value={formData.sourceIncomeId}
               onChange={handleChange}
               onFocus={() => setFocused("sourceIncomeId")}
@@ -442,18 +237,10 @@ function ExpenseForm({
               </option>
               {availableIncomes.map((income) => (
                 <option key={income._id} value={income._id}>
-                  {income.name} — Rp{" "}
-                  {new Intl.NumberFormat("id-ID").format(
-                    income.remainingAmount,
-                  )}
+                  {income.name} — Rp {formatNumber(getAvailable(income))}
                 </option>
               ))}
             </select>
-            {expenseEdit && !formData.sourceIncomeId && (
-              <p className="text-xs text-slate-500 flex items-center gap-1">
-                <Info size={11} /> Menggunakan sumber pendapatan sebelumnya
-              </p>
-            )}
           </div>
         </div>
 
@@ -466,6 +253,7 @@ function ExpenseForm({
               <select
                 
                 id="expense-category"
+                name="category"
                 value={formData.category}
                 onChange={(e) => {
                   if (e.target.value === "__other__") {
@@ -496,14 +284,14 @@ function ExpenseForm({
                   type="text"
                   
                   id="expense-category"
+                name="category"
                   placeholder="Kategori baru"
+                  maxLength={50}
+                  autoComplete="off"
                   value={formData.category}
                   onChange={handleChange}
                   onFocus={() => setFocused("category")}
-                  onBlur={() => {
-                    setFocused(null);
-                    if (!formData.category) setIsCustomCategory(false);
-                  }}
+                  onBlur={handleBlur}
                   className={getInputClass("category")}
                   disabled={isLoading || hasNoAvailableIncomes}
                   autoFocus
@@ -529,42 +317,23 @@ function ExpenseForm({
                 <span
                   className={`text-xs font-normal normal-case ${validationMsg ? "text-red-500" : "text-slate-500"}`}
                 >
-                  Saldo: Rp{" "}
-                  {new Intl.NumberFormat("id-ID").format(availableAmount)}
+                  Saldo: Rp {formatNumber(availableAmount)}
                 </span>
               )}
             </label>
-            <div className="relative">
-              <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-medium text-slate-500 pointer-events-none">
-                Rp
-              </span>
-              <input
-                type="text"
-                
-                id="expense-amount"
-                value={displayAmount}
-                onChange={handleChange}
-                onFocus={() => setFocused("amount")}
-                onBlur={() => setFocused(null)}
-                placeholder={
-                  !selectedIncome && !expenseEdit ? "Pilih sumber dulu" : "0"
-                }
-                className={`${getInputClass("amount", !!validationMsg)} field-input--prefixed mono`}
-                disabled={
-                  isLoading ||
-                  hasNoAvailableIncomes ||
-                  (!selectedIncome && !expenseEdit)
-                }
-              />
-            </div>
+            <CurrencyInput
+              id="expense-amount"
+              value={formData.amount}
+              onValueChange={(amount) => setFormData((prev) => ({ ...prev, amount }))}
+              placeholder="0"
+              className={getInputClass("amount", !!validationMsg)}
+              onFocus={() => setFocused("amount")}
+              onBlur={() => setFocused(null)}
+              disabled={isLoading || hasNoAvailableIncomes}
+            />
             {validationMsg && (
               <p className="text-xs text-red-500 flex items-center gap-1">
                 <AlertCircle size={11} /> {validationMsg}
-              </p>
-            )}
-            {!selectedIncome && !hasNoAvailableIncomes && !expenseEdit && (
-              <p className="text-xs text-amber-600 flex items-center gap-1">
-                <Info size={11} /> Pilih sumber pendapatan dulu
               </p>
             )}
           </div>
@@ -577,6 +346,7 @@ function ExpenseForm({
               type="date"
               
               id="expense-date"
+              name="date"
               value={formData.date}
               onChange={handleChange}
               onFocus={() => setFocused("date")}
@@ -589,8 +359,8 @@ function ExpenseForm({
 
         <div className="flex items-center gap-3 pt-1">
           <button
-            onClick={handleClick}
-            disabled={isLoading || !isFormValid()}
+            type="submit"
+            disabled={isLoading || hasNoAvailableIncomes}
             className="dash-btn-primary"
           >
             {isLoading ? (
@@ -628,6 +398,7 @@ function ExpenseForm({
           </button>
           {expenseEdit && (
             <button
+              type="button"
               onClick={handleCancel}
               disabled={isLoading}
               className="dash-btn-secondary"
@@ -636,7 +407,7 @@ function ExpenseForm({
             </button>
           )}
         </div>
-      </div>
+      </form>
     </div>
   );
 }
