@@ -1,3 +1,4 @@
+import { notify } from "./notify";
 import { escapeDeep, stylesheetLinks } from "./escapeHtml";
 
 export const openPrintWindow = (rawReportData) => {
@@ -231,7 +232,7 @@ export const openPrintWindow = (rawReportData) => {
   const printWindow = window.open("", "_blank", "width=1200,height=800");
 
   if (!printWindow) {
-    alert("Pop-up diblokir! Mohon izinkan pop-up untuk mencetak laporan.");
+    notify("Pop-up diblokir! Mohon izinkan pop-up untuk mencetak laporan.");
     return;
   }
 

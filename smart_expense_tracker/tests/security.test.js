@@ -49,7 +49,8 @@ test("print windows never write unescaped user input", async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "print-"));
   const utils = new URL("../src/utils/", import.meta.url);
   fs.copyFileSync(new URL("escapeHtml.js", utils), path.join(tmp, "escapeHtml.js"));
-  const source = fs.readFileSync(new URL("userPrintUtils.js", utils), "utf8").replace('"./escapeHtml"', '"./escapeHtml.js"');
+  fs.copyFileSync(new URL("notify.js", utils), path.join(tmp, "notify.js"));
+  const source = fs.readFileSync(new URL("userPrintUtils.js", utils), "utf8").replace('"./escapeHtml"', '"./escapeHtml.js"').replace('"./notify"', '"./notify.js"');
   fs.writeFileSync(path.join(tmp, "userPrintUtils.js"), source);
   const { openUserPrintWindow } = await import(pathToFileURL(path.join(tmp, "userPrintUtils.js")).href);
   openUserPrintWindow({
