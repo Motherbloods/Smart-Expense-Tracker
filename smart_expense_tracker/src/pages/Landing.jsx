@@ -1,11 +1,12 @@
 import { Link } from "react-router-dom";
 import usePageMeta from "../hooks/usePageMeta";
 import { PublicShell, BOT_URL } from "../components/PublicLayout";
+import BotLink from "../components/BotLink";
 
 const steps = [
   {
     title: "Mulai dari bot Telegram",
-    text: "Buka bot Smart Expense Tracker lalu kirim /start. Akun dibuat otomatis dan bot mengirim ID Telegram beserta kode login sekali pakai.",
+    text: "Buka bot Smart Expense Tracker lalu ketuk Start. Akun dibuat otomatis dan bot mengirim ID Telegram beserta kode login sekali pakai.",
   },
   {
     title: "Catat lewat pesan biasa",
@@ -57,14 +58,12 @@ export default function Landing() {
               Masuk ke dashboard
             </Link>
             {BOT_URL && (
-              <a
-                href={BOT_URL}
-                target="_blank"
-                rel="noopener noreferrer"
+              <BotLink
+                botUrl={BOT_URL}
                 className="font-bold text-[var(--brand)] underline underline-offset-4"
               >
                 Buka bot Telegram
-              </a>
+              </BotLink>
             )}
           </div>
         </div>

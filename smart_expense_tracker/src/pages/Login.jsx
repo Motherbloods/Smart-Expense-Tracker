@@ -3,6 +3,8 @@ import { Link, useNavigate } from "react-router-dom";
 import { loginToDashboard } from "../api/loginService";
 import usePageMeta from "../hooks/usePageMeta";
 import { PublicShell, BOT_URL } from "../components/PublicLayout";
+import BotLink from "../components/BotLink";
+import { toTelegramWebUrl } from "../utils/botLink";
 
 export default function Login() {
   usePageMeta({
@@ -55,24 +57,25 @@ export default function Login() {
             <li className="flex gap-4">
               <span className="font-mono-num font-bold text-[var(--brand)]">01</span>
               <span>
-                Buka bot Telegram
+                {BOT_URL ? (
+                  <BotLink
+                    botUrl={BOT_URL}
+                    className="font-bold text-[var(--brand)] underline underline-offset-4"
+                  >
+                    Buka bot Telegram
+                  </BotLink>
+                ) : (
+                  "Buka bot Telegram"
+                )}
+                , lalu ketuk <strong>Start</strong>.
                 {BOT_URL && (
-                  <>
-                    {" "}
-                    (
-                    <a
-                      href={BOT_URL}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="font-bold text-[var(--brand)] underline underline-offset-4"
-                    >
-                      buka bot
+                  <span className="mt-1 block text-sm">
+                    Aplikasi tidak terbuka?{" "}
+                    <a href={toTelegramWebUrl(BOT_URL)} className="underline underline-offset-4">
+                      Buka lewat web
                     </a>
-                    )
-                  </>
-                )}{" "}
-                dan kirim <code className="font-mono-num">/start</code> atau{" "}
-                <code className="font-mono-num">/login</code>.
+                  </span>
+                )}
               </span>
             </li>
             <li className="flex gap-4">
