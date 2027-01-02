@@ -25,7 +25,8 @@ const handleStartCommand = async (telegramId, username, res) => {
       const minutes = Math.round(CODE_TTL_MS / 60000);
       await sendMessage(
         telegramId,
-        `Selamat datang!\n\nID Telegram Anda: ${telegramId}\nKode login: ${code}\n\nMasukkan ID Telegram dan kode ini di halaman login. Kode berlaku ${minutes} menit dan hanya bisa dipakai sekali. Jangan bagikan kode ini kepada siapa pun. Kirim /login untuk meminta kode baru.`
+        `Selamat datang!\n\nID Telegram Anda: <code>${telegramId}</code>\nKode login: <code>${code}</code>\n\nMasukkan ID Telegram dan kode ini di halaman login. Kode berlaku ${minutes} menit dan hanya bisa dipakai sekali. Jangan bagikan kode ini kepada siapa pun. Ketuk angka untuk menyalin. Kirim /login untuk meminta kode baru.`,
+        { parse_mode: "HTML" }
       );
     }
 
