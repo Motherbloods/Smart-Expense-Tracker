@@ -1,32 +1,30 @@
 const { sendMessage } = require("../services/telegram.service");
 const handleHelpCommand = async (telegramId, res) => {
   const helpMessage = `
-📖 *Panduan Penggunaan Expense Tracker Bot*
+📖 *Panduan Smart Expense Bot*
 
-*PERINTAH UTAMA:*
-- /start - Memulai bot dan registrasi akun
-- /help - Menampilkan panduan ini
-- /pemasukan - Mencatat pemasukan
+*PERINTAH*
+/start - Mulai dan dapatkan kode login
+/login - Minta kode login baru
+/help - Panduan ini
+/pemasukan - Catat pemasukan
+/batal - Batalkan catatan yang belum disimpan
 
-*CARA MENCATAT PENGELUARAN:*
-
-Tulis seperti chat biasa, nama dan nominalnya saja.
+*CATAT PENGELUARAN*
+Tulis seperti chat biasa, boleh beberapa sekaligus.
 Contoh: \`makan siang 15rb, bensin 30k kemarin\`
-Bot menampilkan ringkasan, lalu tekan Simpan.
+Periksa ringkasannya, lalu tekan Simpan.
+Nominal bisa ditulis 15000, 15.000, 15rb, atau 1,5jt.
 
-*CARA MENCATAT PEMASUKAN:*
-Format: \`/pemasukan [nama pemasukan] [jumlah] [sumber] [catatan]\`
-Contoh: \`/pemasukan gajian, 5000000, Gaji Bonus bulan ini\`
+*CATAT PEMASUKAN*
+Pisahkan dengan koma: nama, jumlah, sumber, catatan (opsional).
+Contoh: \`/pemasukan Gaji Januari, 5000000, Kantor, termasuk bonus\`
+Di sini tulis angka desimal pakai titik, misalnya 1.5jt.
 
-*TIPS:*
-✓ Nominal bisa ditulis 15000, 15.000, 15rb, atau 1,5jt
-✓ Kategori diambil dari riwayat Anda, atau dipilih lewat tombol
-✓ Akses dashboard web untuk laporan lengkap
-
-Butuh bantuan lebih lanjut? Hubungi admin.
+Laporan lengkap ada di dashboard web.
   `;
 
-  await sendMessage(telegramId, helpMessage);
+  await sendMessage(telegramId, helpMessage, { parse_mode: "Markdown" });
   res.status(200).send({ status: "Help message sent" });
 };
 
