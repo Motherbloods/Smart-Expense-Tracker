@@ -7,11 +7,12 @@ const handleHelpCommand = async (telegramId, res) => {
 /start - Mulai dan dapatkan kode login
 /login - Minta kode login baru
 /help - Panduan ini
+/pengeluaran - Catat pengeluaran
 /pemasukan - Catat pemasukan
 /batal - Batalkan catatan yang belum disimpan
 
 *CATAT PENGELUARAN*
-Tulis seperti chat biasa, boleh beberapa sekaligus.
+Tulis langsung seperti chat biasa atau awali dengan /pengeluaran.
 Contoh: \`makan siang 15rb, bensin 30k kemarin\`
 Periksa ringkasannya, lalu tekan Simpan.
 Nominal bisa ditulis 15000, 15.000, 15rb, atau 1,5jt.

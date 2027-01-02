@@ -39,7 +39,9 @@ const getTelegramIdHook = async (req, res) => {
     return;
   }
 
-  await handleChatExpense(telegramId, inputText).catch(async (error) => {
+  const expenseText = inputText.replace(/^\/pengeluaran(?:@\w+)?(?=\s|$)/, "").trim() || "/pengeluaran";
+
+  await handleChatExpense(telegramId, expenseText).catch(async (error) => {
     console.error("Chat expense failed:", error.message);
     await sendMessage(telegramId, "Maaf, pesan belum bisa diproses. Coba kirim ulang.");
   });
