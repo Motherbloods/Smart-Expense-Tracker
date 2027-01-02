@@ -1,12 +1,16 @@
 const { handleStartCommand } = require("../helper/user.handler.js");
-const { handleBatchExpenses } = require("../helper/batch-expense.handler.js");
-const sessionCache = require("../utils/session-cache.js");
-const { handleCorrection } = require("../helper/correction.handler.js");
-const { handleSingleExpense } = require("../helper/single-expense.handler.js");
+const { handleChatExpense, handleDraftAction } = require("../helper/chat-expense.handler.js");
 const { handleIncomeCommand } = require("../helper/income.handler.js");
+const { sendMessage } = require("../services/telegram.service");
 const { handleHelpCommand } = require("../helper/help.handler.js");
 
 const getTelegramIdHook = async (req, res) => {
+  const callback = req.body?.callback_query;
+  if (callback?.from) {
+    await handleDraftAction(callback).catch((error) => console.error("Callback failed:", error.message));
+    return res.status(200).send("OK");
+  }
+
   const message = req.body?.message;
 
   if (!message || !message.from || typeof message.text !== "string") {
@@ -35,18 +39,11 @@ const getTelegramIdHook = async (req, res) => {
     return;
   }
 
-  const userSession = sessionCache.get(telegramId);
-  if (userSession && userSession.awaitingCorrection) {
-    await handleCorrection(telegramId, inputText, userSession, res);
-    return;
-  }
-
-  if (inputText.includes(",") || inputText.includes("\n")) {
-    await handleBatchExpenses(telegramId, inputText, res);
-    return;
-  }
-
-  await handleSingleExpense(telegramId, inputText, res);
+  await handleChatExpense(telegramId, inputText).catch(async (error) => {
+    console.error("Chat expense failed:", error.message);
+    await sendMessage(telegramId, "Maaf, pesan belum bisa diproses. Coba kirim ulang.");
+  });
+  return res.status(200).send("OK");
 };
 
 module.exports = { getTelegramIdHook };

@@ -217,7 +217,7 @@ const findBatch = (userId, keys) =>
     .populate("incomeId", "name")
     .lean();
 
-const createBatch = async (items, userId, keys) => {
+const createBatch = async (items, userId, keys, source) => {
   const existing = await findBatch(userId, keys);
   if (existing.length === keys.length) return { data: existing };
 
@@ -230,7 +230,7 @@ const createBatch = async (items, userId, keys) => {
 
   try {
     for (const [index, item] of items.entries()) {
-      const expense = await createExpenseService(item, userId, "website", keys[index]);
+      const expense = await createExpenseService(item, userId, source, keys[index]);
       if (!expense) {
         const failure = new Error("Batch item rejected");
         failure.failedIndex = index;
@@ -246,7 +246,7 @@ const createBatch = async (items, userId, keys) => {
   return { data: created };
 };
 
-const createExpenseBatchService = async (payload, userId) => {
+const createExpenseBatchService = async (payload, userId, source = "website") => {
   const { items, requestId } = payload || {};
   if (typeof requestId !== "string" || !/^[A-Za-z0-9-]{16,64}$/.test(requestId)) return null;
   if (!Array.isArray(items) || items.length < 1 || items.length > MAX_BATCH_ITEMS) return null;
@@ -262,7 +262,7 @@ const createExpenseBatchService = async (payload, userId) => {
 
   const keys = items.map((_, index) => `${requestId}:${index}`);
   try {
-    return await withTransaction(() => createBatch(items, userId, keys));
+    return await withTransaction(() => createBatch(items, userId, keys, source));
   } catch (error) {
     if (error.failedIndex !== undefined) return { failedIndex: error.failedIndex };
     if (error.code === 11000) {

@@ -1,11 +1,12 @@
 const axios = require("axios");
 const TELEGRAM_API = `${process.env.TELEGRAM_API}${process.env.TOKEN}`;
 
-const sendMessage = async (chatId, text) => {
+const sendMessage = async (chatId, text, extra = {}) => {
   try {
     const response = await axios.post(`${TELEGRAM_API}/sendMessage`, {
       chat_id: chatId,
       text: text,
+      ...extra,
     });
     return response.data.result; // Return message object for later editing
   } catch (error) {
@@ -40,12 +41,21 @@ const sendWaitingMessage = async (chatId) => {
   }
 };
 
-const editMessage = async (chatId, messageId, newText) => {
+const answerCallback = async (callbackId) => {
+  try {
+    await axios.post(`${TELEGRAM_API}/answerCallbackQuery`, { callback_query_id: callbackId });
+  } catch (error) {
+    console.error("Error answering callback:", error.message);
+  }
+};
+
+const editMessage = async (chatId, messageId, newText, extra = {}) => {
   try {
     await axios.post(`${TELEGRAM_API}/editMessageText`, {
       chat_id: chatId,
       message_id: messageId,
       text: newText,
+      ...extra,
     });
     return true;
   } catch (error) {
@@ -59,4 +69,5 @@ module.exports = {
   sendChatAction,
   sendWaitingMessage,
   editMessage,
+  answerCallback,
 };

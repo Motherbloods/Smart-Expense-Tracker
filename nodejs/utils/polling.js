@@ -28,7 +28,7 @@ const startPolling = async () => {
       try {
         const { data } = await axios.post(
           `${api}/getUpdates`,
-          { offset, timeout: 30, allowed_updates: ["message"] },
+          { offset, timeout: 30, allowed_updates: ["message", "callback_query"] },
           { timeout: 40000 }
         );
         for (const update of data.result) {

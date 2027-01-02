@@ -10,27 +10,17 @@ const handleHelpCommand = async (telegramId, res) => {
 
 *CARA MENCATAT PENGELUARAN:*
 
-1️⃣ *Pengeluaran Tunggal:*
-Format: \`Nama pengeluaran Rp jumlah\`
-Contoh: \`Makan siang Rp 25000\`
-
-2️⃣ *Pengeluaran Batch (Multiple):*
-Format: Pisahkan dengan koma atau baris baru
-Contoh:
-\`\`\`
-Bensin Rp 50000,
-Parkir Rp 5000,
-Makan Rp 30000
-\`\`\`
+Tulis seperti chat biasa, nama dan nominalnya saja.
+Contoh: \`makan siang 15rb, bensin 30k kemarin\`
+Bot menampilkan ringkasan, lalu tekan Simpan.
 
 *CARA MENCATAT PEMASUKAN:*
 Format: \`/pemasukan [nama pemasukan] [jumlah] [sumber] [catatan]\`
 Contoh: \`/pemasukan gajian, 5000000, Gaji Bonus bulan ini\`
 
 *TIPS:*
-✓ Gunakan format Rp untuk nominal
-✓ Sistem akan otomatis mengkategorikan pengeluaran
-✓ Anda dapat mengoreksi kategori jika tidak sesuai
+✓ Nominal bisa ditulis 15000, 15.000, 15rb, atau 1,5jt
+✓ Kategori diambil dari riwayat Anda, atau dipilih lewat tombol
 ✓ Akses dashboard web untuk laporan lengkap
 
 Butuh bantuan lebih lanjut? Hubungi admin.
