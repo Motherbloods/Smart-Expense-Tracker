@@ -35,6 +35,16 @@ export const createExpense = async (data) => {
   }
 };
 
+export const createExpenseBatch = async (data) => {
+  const telegramId = getTelegramId();
+  try {
+    return await axiosInstance.post("/create-batch", data);
+  } finally {
+    apiCache.invalidate(`expenses_${telegramId}`);
+    apiCache.invalidate(`incomes_${telegramId}`);
+  }
+};
+
 // ✅ UPDATE - Invalidate cache setelah update
 export const editExpense = async (data, id) => {
   try {

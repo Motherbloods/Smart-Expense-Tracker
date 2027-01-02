@@ -8,6 +8,7 @@ const expenseTrackerSchema = new mongoose.Schema({
   date: { type: Date, default: Date.now },
   incomeId: { type: mongoose.Schema.Types.ObjectId, ref: "IncomeTracker" },
   source: { type: String, enum: ["website", "telegram"], default: "website" },
+  batchKey: { type: String, maxlength: 80 },
   confidence: {
     type: Number,
     min: 0,
@@ -19,6 +20,10 @@ const expenseTrackerSchema = new mongoose.Schema({
 expenseTrackerSchema.index({ userId: 1, date: -1 });
 expenseTrackerSchema.index({ incomeId: 1 });
 expenseTrackerSchema.index({ date: -1 });
+expenseTrackerSchema.index(
+  { userId: 1, batchKey: 1 },
+  { unique: true, partialFilterExpression: { batchKey: { $type: "string" } } }
+);
 
 const ExpenseTracker = mongoose.model("ExpenseTracker", expenseTrackerSchema);
 

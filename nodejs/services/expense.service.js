@@ -34,7 +34,7 @@ const releaseIncome = async (userId, incomeId, amount) => {
   return Income.updateOne({ _id: incomeId, userId }, { $inc: { remainingAmount: amount } });
 };
 
-const createExpenseService = async (data, userId, source = "website") => {
+const createExpenseService = async (data, userId, source = "website", batchKey = null) => {
   const name = sanitizeText(data?.name, 100);
   const category = sanitizeText(data?.category, 50);
   const amount = parseAmount(data?.amount);
@@ -59,6 +59,7 @@ const createExpenseService = async (data, userId, source = "website") => {
       incomeId: income._id,
       source: source === "telegram" ? "telegram" : "website",
       confidence,
+      ...(batchKey ? { batchKey } : {}),
     });
   } catch (error) {
     await releaseIncome(userId, income._id, amount);
@@ -209,6 +210,69 @@ const deleteExpenseService = async (expenseId, userId) => {
   return expense;
 };
 
+const MAX_BATCH_ITEMS = 20;
+
+const findBatch = (userId, keys) =>
+  ExpenseTracker.find({ userId, batchKey: { $in: keys } })
+    .populate("incomeId", "name")
+    .lean();
+
+const createBatch = async (items, userId, keys) => {
+  const existing = await findBatch(userId, keys);
+  if (existing.length === keys.length) return { data: existing };
+
+  const created = [];
+  const undo = async () => {
+    for (const expense of created) {
+      await deleteExpenseService(String(expense._id), userId);
+    }
+  };
+
+  try {
+    for (const [index, item] of items.entries()) {
+      const expense = await createExpenseService(item, userId, "website", keys[index]);
+      if (!expense) {
+        const failure = new Error("Batch item rejected");
+        failure.failedIndex = index;
+        throw failure;
+      }
+      created.push(expense);
+    }
+  } catch (error) {
+    await undo().catch((undoError) => console.error("Batch undo failed:", undoError.message));
+    throw error;
+  }
+
+  return { data: created };
+};
+
+const createExpenseBatchService = async (payload, userId) => {
+  const { items, requestId } = payload || {};
+  if (typeof requestId !== "string" || !/^[A-Za-z0-9-]{16,64}$/.test(requestId)) return null;
+  if (!Array.isArray(items) || items.length < 1 || items.length > MAX_BATCH_ITEMS) return null;
+
+  const invalidIndex = items.findIndex(
+    (item) =>
+      !sanitizeText(item?.name, 100) ||
+      !sanitizeText(item?.category, 50) ||
+      !parseAmount(item?.amount) ||
+      !parseDate(item?.date)
+  );
+  if (invalidIndex !== -1) return { failedIndex: invalidIndex };
+
+  const keys = items.map((_, index) => `${requestId}:${index}`);
+  try {
+    return await withTransaction(() => createBatch(items, userId, keys));
+  } catch (error) {
+    if (error.failedIndex !== undefined) return { failedIndex: error.failedIndex };
+    if (error.code === 11000) {
+      const existing = await findBatch(userId, keys);
+      if (existing.length === keys.length) return { data: existing };
+    }
+    throw error;
+  }
+};
+
 const createExpenseServiceAtomic = (...args) => withTransaction(() => createExpenseService(...args));
 const editExpenseServiceAtomic = (...args) => withTransaction(() => editExpenseService(...args));
 const deleteExpenseServiceAtomic = (...args) => withTransaction(() => deleteExpenseService(...args));
@@ -216,6 +280,7 @@ const deleteExpenseServiceAtomic = (...args) => withTransaction(() => deleteExpe
 module.exports = {
   getExpensesService,
   createExpenseService: createExpenseServiceAtomic,
+  createExpenseBatchService,
   editExpenseService: editExpenseServiceAtomic,
   deleteExpenseService: deleteExpenseServiceAtomic,
 };

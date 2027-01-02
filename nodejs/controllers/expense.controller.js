@@ -1,5 +1,6 @@
 const {
   createExpenseService,
+  createExpenseBatchService,
   editExpenseService,
   deleteExpenseService,
   getExpensesService,
@@ -35,6 +36,23 @@ const createExpense = async (req, res) => {
     });
   } catch (e) {
     return handleErrorResponse(res, "Error creating expense", e);
+  }
+};
+
+const createExpenseBatch = async (req, res) => {
+  try {
+    const result = await createExpenseBatchService(req.body, req.user.telegramId);
+    if (!result?.data) {
+      return res.status(400).json({
+        success: false,
+        message: result
+          ? `Baris ${result.failedIndex + 1} tidak valid atau sisa pemasukan tidak mencukupi. Tidak ada yang disimpan.`
+          : "Data pengeluaran tidak valid",
+      });
+    }
+    return res.status(201).json({ success: true, message: "Expenses created successfully", data: result.data });
+  } catch (e) {
+    return handleErrorResponse(res, "Error creating expenses", e);
   }
 };
 
@@ -76,4 +94,4 @@ const deleteExpense = async (req, res) => {
   }
 };
 
-module.exports = { getExpenses, editExpense, createExpense, deleteExpense };
+module.exports = { getExpenses, editExpense, createExpense, createExpenseBatch, deleteExpense };

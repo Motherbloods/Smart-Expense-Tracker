@@ -59,6 +59,10 @@ const LoginRoute = () => {
 
 const HomeRoute = () => {
   if (!isAuthenticated()) {
+    if (new URLSearchParams(window.location.search).has("catat")) {
+      sessionStorage.setItem("catat", "1");
+      return <Navigate to="/login" replace />;
+    }
     return <Landing />;
   }
   return (

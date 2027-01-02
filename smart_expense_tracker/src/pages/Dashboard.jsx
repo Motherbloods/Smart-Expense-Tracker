@@ -12,7 +12,7 @@ import {
 import { useNavigate } from "react-router-dom";
 import Sidebar from "../components/sidebar/Sidebar";
 import {
-  createExpense,
+  createExpense, createExpenseBatch,
   deleteExpense,
   editExpense,
   getExpenses,
@@ -39,6 +39,7 @@ const ExpenseForm = lazy(() =>
   })),
 );
 
+const BulkExpenseForm = lazy(() => import("../features/expenses/BulkExpenseForm"));
 const ExpenseList = lazy(() => import("../features/expenses/ExpenseList"));
 const IncomeForm = lazy(() => import("../features/income/IncomeForm"));
 const IncomeList = lazy(() => import("../features/income/IncomeList"));
@@ -300,7 +301,48 @@ function Dashboard() {
   const showForm = () =>
     formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
 
+  const [isBulk, setIsBulk] = useState(false);
+
+  const onAddExpenses = async (batch) => {
+    try {
+      setIsLoading(true);
+      const response = await createExpenseBatch(batch);
+      const created = response.data?.data;
+      if (!created?.length) throw new Error("No data returned from server");
+      const ids = new Set(created.map((item) => item._id));
+      setExpenses((prev) => sortByDate([...created, ...prev.filter((item) => !ids.has(item._id))]));
+      revealItem(created[0]);
+      await refreshIncomes();
+    } catch (error) {
+      toast.error(getErrorMessage(error, "Gagal menyimpan. Cek daftar sebelum mencoba lagi."));
+      throw error;
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has("catat") && !sessionStorage.getItem("catat")) return undefined;
+    handleToggleToExpense();
+    setIsBulk(false);
+    let tries = 0;
+    const timer = setInterval(() => {
+      const input = document.getElementById("expense-name");
+      tries += 1;
+      if ((!input || input.disabled) && tries < 50) return;
+      clearInterval(timer);
+      sessionStorage.removeItem("catat");
+      url.searchParams.delete("catat");
+      window.history.replaceState(window.history.state, "", url);
+      formRef.current?.scrollIntoView({ block: "start" });
+      input?.focus({ preventScroll: true });
+    }, 100);
+    return () => clearInterval(timer);
+  }, []);
+
   const handleEditExpense = (expense) => {
+    setIsBulk(false);
     setExpenseEdit(expense);
     showForm();
   };
@@ -638,7 +680,29 @@ function Dashboard() {
               <div className="dash-work">
               <div ref={formRef} className="work-col">
                 <Suspense fallback={<FormSkeleton />}>
-                  {isExpense ? (
+                  {isExpense && !expenseEdit && (
+                    <div className="mb-3 flex gap-5 text-sm font-semibold" role="group" aria-label="Cara mengisi">
+                      {[["Satu", false], ["Beberapa sekaligus", true]].map(([label, value]) => (
+                        <button
+                          key={label}
+                          type="button"
+                          aria-pressed={isBulk === value}
+                          onClick={() => setIsBulk(value)}
+                          className={`min-h-11 border-b-2 ${isBulk === value ? "border-[var(--brand)] text-[var(--brand)]" : "border-transparent text-slate-500"}`}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  {isExpense && isBulk && !expenseEdit ? (
+                    <BulkExpenseForm
+                      onAddExpenses={onAddExpenses}
+                      expensesData={expenses}
+                      incomesData={incomes}
+                      isLoading={isLoading}
+                    />
+                  ) : isExpense ? (
                     <ExpenseForm
                       onAddExpense={onAddExpense}
                       expensesData={expenses}

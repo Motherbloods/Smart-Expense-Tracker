@@ -31,6 +31,14 @@ export default defineConfig(({ mode }) => {
         display: "standalone",
         scope: "/",
         start_url: "/",
+        shortcuts: [
+          {
+            name: "Catat pengeluaran",
+            short_name: "Catat",
+            url: "/?catat=1",
+            icons: [{ src: "pwa-192x192.png", sizes: "192x192", type: "image/png" }],
+          },
+        ],
         icons: [
           {
             src: "pwa-192x192.png",

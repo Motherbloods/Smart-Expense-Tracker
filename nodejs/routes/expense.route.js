@@ -4,6 +4,7 @@ const {
   getExpenses,
   editExpense,
   createExpense,
+  createExpenseBatch,
   deleteExpense,
 } = require("../controllers/expense.controller");
 const {
@@ -29,6 +30,7 @@ router.post("/pusher/auth", authMiddleware, authorizeChannel);
 
 router.get("/expenses", authMiddleware, getExpenses);
 router.post("/create", authMiddleware, createExpense);
+router.post("/create-batch", authMiddleware, createExpenseBatch);
 router.patch("/update-budget", authMiddleware, updateMonthlyBudget);
 router.get("/getUser/:telegramId", authMiddleware, getUserData);
 router.put("/:id", authMiddleware, editExpense);
