@@ -1,5 +1,6 @@
 const { handleStartCommand } = require("../helper/user.handler.js");
 const { handleChatExpense, handleDraftAction } = require("../helper/chat-expense.handler.js");
+const { handleBalance, handleSummary, handleDeleteAction } = require("../helper/report.handler.js");
 const { handleIncomeCommand } = require("../helper/income.handler.js");
 const { sendMessage } = require("../services/telegram.service");
 const { handleHelpCommand } = require("../helper/help.handler.js");
@@ -7,7 +8,8 @@ const { handleHelpCommand } = require("../helper/help.handler.js");
 const getTelegramIdHook = async (req, res) => {
   const callback = req.body?.callback_query;
   if (callback?.from) {
-    await handleDraftAction(callback).catch((error) => console.error("Callback failed:", error.message));
+    const handle = String(callback.data).startsWith("x:") ? handleDraftAction : handleDeleteAction;
+    await handle(callback).catch((error) => console.error("Callback failed:", error.message));
     return res.status(200).send("OK");
   }
 
@@ -37,6 +39,15 @@ const getTelegramIdHook = async (req, res) => {
   if (inputText.startsWith("/pemasukan")) {
     await handleIncomeCommand(telegramId, inputText, res);
     return;
+  }
+
+  const report = { "/saldo": handleBalance, "/ringkasan": handleSummary }[inputText];
+  if (report) {
+    await report(telegramId).catch(async (error) => {
+      console.error("Report failed:", error.message);
+      await sendMessage(telegramId, "Maaf, data belum bisa diambil. Coba lagi.");
+    });
+    return res.status(200).send("OK");
   }
 
   const expenseText = inputText.replace(/^\/pengeluaran(?:@\w+)?(?=\s|$)/, "").trim() || "/pengeluaran";

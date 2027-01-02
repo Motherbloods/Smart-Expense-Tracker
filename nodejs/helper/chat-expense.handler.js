@@ -7,6 +7,7 @@ const { publishToUser } = require("../utils/pusher");
 const sessionCache = require("../utils/session-cache");
 const { capitalizeWords } = require("../utils/text-formatter");
 const { parseChat } = require("../utils/chatParser");
+const { deleteButtons } = require("./report.handler");
 
 const MAX_ITEMS = 20;
 const DEFAULT_CATEGORIES = ["Makanan", "Transportasi", "Tagihan", "Belanja", "Hiburan", "Lainnya"];
@@ -173,7 +174,9 @@ const handleDraftAction = async (callback) => {
 
     sessionCache.delete(key);
     result.data.forEach((expense) => publishToUser(telegramId, "new-expense", { telegramId, expense }));
-    return editMessage(telegramId, messageId, `Tersimpan.\n\n${render(draft).text}`);
+    return editMessage(telegramId, messageId, `Tersimpan.\n\n${render(draft).text}`, {
+      reply_markup: deleteButtons(result.data),
+    });
   } catch (error) {
     draft.saving = false;
     console.error("Error saving chat expenses:", error.message);
