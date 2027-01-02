@@ -463,17 +463,30 @@ function Dashboard() {
     const handleVisibilityChange = () => {
       if (document.visibilityState === "visible") {
         const timeSinceLastRefresh = Date.now() - lastRefreshTime;
-        if (timeSinceLastRefresh > 5 * 60 * 1000) refreshAllData();
+        if (timeSinceLastRefresh > 10 * 1000) {
+          apiCache.invalidate(`expenses_${telegramId}`);
+          apiCache.invalidate(`incomes_${telegramId}`);
+          refreshAllData();
+        }
       }
     };
     document.addEventListener("visibilitychange", handleVisibilityChange);
     return () =>
       document.removeEventListener("visibilitychange", handleVisibilityChange);
-  }, [lastRefreshTime, refreshAllData]);
+  }, [lastRefreshTime, refreshAllData, telegramId]);
 
   useEffect(() => {
     if (!telegramId) return undefined;
     const channel = createUserChannel(telegramId);
+    let refreshTimer = null;
+    channel.bind("data-changed", () => {
+      clearTimeout(refreshTimer);
+      refreshTimer = setTimeout(() => {
+        apiCache.invalidate(`expenses_${telegramId}`);
+        apiCache.invalidate(`incomes_${telegramId}`);
+        refreshAllData();
+      }, 500);
+    });
     channel.bind(EXPENSE_EVENT, (data) => {
       if (data && data.expense && data.telegramId === telegramId) {
         const newExpense = {
@@ -519,9 +532,10 @@ function Dashboard() {
     channel.bind("new-income", onIncome);
     return () => {
       channel.unbind_all();
+      clearTimeout(refreshTimer);
       channel.unsubscribe();
     };
-  }, [telegramId]);
+  }, [telegramId, refreshAllData]);
 
   useEffect(() => {
     if (!isExpense) refreshAllData();

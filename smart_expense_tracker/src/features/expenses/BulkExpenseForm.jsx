@@ -4,6 +4,8 @@ import { X } from "lucide-react";
 import CurrencyInput from "../../components/inputs/CurrencyInput";
 import { capitalizeWords, formatNumber, toDateInput, withTime } from "../../utils/formInput";
 
+import { fillFromHistory } from "../../utils/expenseHistory";
+
 const MAX_ROWS = 20;
 
 const emptyRow = () => ({ key: crypto.randomUUID(), name: "", category: "", amount: "" });
@@ -106,6 +108,9 @@ function BulkExpenseForm({ onAddExpenses, expensesData, incomesData, isLoading }
                 maxLength={100}
                 value={row.name}
                 onChange={(e) => setRow(row.key, "name", e.target.value)}
+                onBlur={() =>
+                  setRows((prev) => prev.map((item) => (item.key === row.key ? fillFromHistory(item, expensesData) : item)))
+                }
                 disabled={isLoading}
               />
               <button

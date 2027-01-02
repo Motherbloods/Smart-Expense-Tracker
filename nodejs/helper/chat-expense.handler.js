@@ -69,7 +69,7 @@ const render = (draft) => {
   const skipped = draft.skipped.length ? `\n\nTidak terbaca: ${draft.skipped.join("; ")}` : "";
   return {
     text: `${lines.join("\n")}\n\nTotal ${rupiah(total)}${skipped}`,
-    rows: [[button("Simpan", "s"), button("Batal", "n")]],
+    rows: [[button("Simpan", "s"), button("Batal", "n")], [button("Ubah kategori", "e")]],
   };
 };
 
@@ -140,6 +140,25 @@ const handleDraftAction = async (callback) => {
     return editMessage(telegramId, messageId, "Dibatalkan, tidak ada yang disimpan.");
   }
 
+  if (action === "e" || /^i\d+$/.test(action)) {
+    if (draft.saving) return null;
+    const index = action === "e" ? (draft.items.length === 1 ? 0 : null) : Number(action.slice(1));
+    let view;
+    if (index === null) {
+      view = {
+        text: "Kategori mana yang mau diubah?",
+        rows: draft.items.map((item, i) => [
+          { text: `${item.name}: ${item.category}`, callback_data: `x:${draft.id}:i${i}` },
+        ]),
+      };
+    } else {
+      if (!draft.items[index]) return null;
+      draft.items[index].category = "";
+      view = render(draft);
+    }
+    return editMessage(telegramId, messageId, view.text, { reply_markup: { inline_keyboard: view.rows } });
+  }
+
   if (action !== "s") {
     const pending = draft.items.find((item) => !item.category);
     const category = draft.options[Number(action.slice(1))];
@@ -174,6 +193,7 @@ const handleDraftAction = async (callback) => {
 
     sessionCache.delete(key);
     result.data.forEach((expense) => publishToUser(telegramId, "new-expense", { telegramId, expense }));
+    publishToUser(telegramId, "data-changed", { telegramId });
     return editMessage(telegramId, messageId, `Tersimpan.\n\n${render(draft).text}`, {
       reply_markup: deleteButtons(result.data),
     });

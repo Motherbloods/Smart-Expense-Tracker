@@ -1,6 +1,7 @@
 const Income = require("../models/income");
 const ExpenseTracker = require("../models/expense");
 const { deleteExpenseService } = require("../services/expense.service");
+const { publishToUser } = require("../utils/pusher");
 const { sendMessage, editMessage, answerCallback } = require("../services/telegram.service");
 
 const OFFSET = 7 * 60 * 60 * 1000;
@@ -84,6 +85,7 @@ const handleDeleteAction = async (callback) => {
 
   if (action !== "y") return null;
   const deleted = await deleteExpenseService(id, telegramId);
+  if (deleted) publishToUser(telegramId, "data-changed", { telegramId });
   return editMessage(
     telegramId,
     messageId,

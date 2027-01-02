@@ -113,6 +113,7 @@ const handleIncomeCommand = async (telegramId, inputText, res) => {
           date: new Date(),
         },
       });
+      publishToUser(telegramId, "data-changed", { telegramId });
     } catch (pusherError) {
       console.error("Pusher notification failed:", pusherError);
     }

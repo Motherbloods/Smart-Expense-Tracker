@@ -6,6 +6,7 @@ import {
   toDateInput,
   withTime,
 } from "../../utils/formInput";
+import { fillFromHistory } from "../../utils/expenseHistory";
 import { toast } from "react-toastify";
 import {
   PlusCircle,
@@ -86,7 +87,10 @@ function ExpenseForm({
   const handleBlur = (e) => {
     const { name, value } = e.target;
     setFocused(null);
-    setFormData((prev) => ({ ...prev, [name]: capitalizeWords(value.trim()) }));
+    setFormData((prev) => {
+      const next = { ...prev, [name]: capitalizeWords(value.trim()) };
+      return name === "name" && !expenseEdit ? fillFromHistory(next, expensesData) : next;
+    });
   };
 
   const getError = () => {
@@ -177,6 +181,11 @@ function ExpenseForm({
       </div>
 
       <form className="form-body" onSubmit={handleSubmit} noValidate>
+        <datalist id="expense-names">
+          {[...new Set(expensesData.map((expense) => expense.name))].slice(0, 100).map((name) => (
+            <option key={name} value={name} />
+          ))}
+        </datalist>
         {hasNoAvailableIncomes && (
           <div className="flex items-start gap-3 p-4 bg-amber-50 border border-amber-200 rounded-lg">
             <AlertCircle size={16} className="text-amber-500 mt-0.5 shrink-0" />
@@ -205,6 +214,7 @@ function ExpenseForm({
               name="name"
               maxLength={100}
               autoComplete="off"
+              list="expense-names"
               value={formData.name}
               onChange={handleChange}
               onFocus={() => setFocused("name")}
